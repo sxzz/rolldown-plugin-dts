@@ -433,6 +433,20 @@ describe('dts input', () => {
     expect(snapshot).toMatchSnapshot()
   })
 
+  test('deconflicts renamed imports from dotted namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/dotted.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
   test('warns for CommonJS dts input syntax', async () => {
     const warnings: string[] = []
 

@@ -49,49 +49,32 @@ export function collectParams(node: t.Node): TypeParams {
 }
 
 /**
- * Names declared directly in the body of a `namespace`. They are not bindings
- * the bundler knows about, so a same-named binding it hoists to the top level
- * would capture references meant for an outer declaration. The names are
- * reported to the bundler as unresolved globals instead, which it avoids when
- * naming top-level bindings, and the members themselves keep their names.
+ * Member names of a namespace. Reported to the bundler as unresolved globals,
+ * so no top-level binding takes a name that a member would shadow.
  */
 export function collectNamespaceMembers(node: t.Node): string[] {
   if (
     node.type !== 'TSModuleDeclaration' ||
-    node.kind !== 'namespace' ||
-    node.id.type !== 'Identifier' ||
+    node.kind === 'global' ||
+    is.StringLiteral(node.id) ||
     node.body?.type !== 'TSModuleBlock'
   ) {
     return []
   }
 
-  const names = new Set<string>()
-  for (let stmt of node.body.body as t.Node[]) {
-    if (stmt.type === 'ExportNamedDeclaration') {
-      if (!stmt.declaration) continue
-      stmt = stmt.declaration
-    }
-    switch (stmt.type) {
-      case 'TSInterfaceDeclaration':
-      case 'TSTypeAliasDeclaration':
-      case 'TSEnumDeclaration':
-      case 'TSModuleDeclaration':
-      case 'TSImportEqualsDeclaration':
-      case 'ClassDeclaration':
-      case 'FunctionDeclaration':
-      case 'TSDeclareFunction': {
-        if (stmt.id?.type === 'Identifier') names.add(stmt.id.name)
-        break
+  const names: string[] = []
+  for (const stmt of node.body.body) {
+    const decl =
+      stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt
+    if (decl?.type === 'VariableDeclaration') {
+      for (const { id } of decl.declarations) {
+        if (id.type === 'Identifier') names.push(id.name)
       }
-      case 'VariableDeclaration': {
-        for (const { id } of stmt.declarations) {
-          if (id.type === 'Identifier') names.add(id.name)
-        }
-        break
-      }
+    } else if (decl && 'id' in decl && decl.id?.type === 'Identifier') {
+      names.push(decl.id.name)
     }
   }
-  return Array.from(names)
+  return names
 }
 
 export async function collectDependencies(
