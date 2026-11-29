@@ -377,29 +377,42 @@ export function createFakeJsPlugin({
         value: declarationId,
         raw: String(declarationId),
       }) as t.NumericLiteral
-      // Only the first `deps.length` elements are mapped back to the declaration
       const depsBody: t.ArrayExpression = b.ArrayExpression({
-        elements: [
-          ...deps,
-          ...collectNamespaceMembers(decl).map((name) =>
-            b.Identifier({ name }),
-          ),
-        ],
+        elements: deps,
       })
       const depsNode: t.ArrowFunctionExpression = b.ArrowFunctionExpression({
         params: params.map(({ name }) => b.Identifier({ name })),
         body: depsBody,
         expression: true,
       })
+      const memberNames = collectNamespaceMembers(decl)
       const childrenNode: t.ArrayExpression = b.ArrayExpression({
-        elements: children.map((node) =>
-          b.Literal({
-            value: '',
-            raw: '""',
-            start: node.start,
-            end: node.end,
-          }),
-        ),
+        elements: [
+          ...children.map((node) =>
+            b.Literal({
+              value: '',
+              raw: '""',
+              start: node.start,
+              end: node.end,
+            }),
+          ),
+          // Namespace member names are reported as unresolved globals. They go
+          // in a function of their own: reading a global directly would count
+          // as a side effect, and in the deps function a type parameter of the
+          // same name would capture them. Only the first `children.length`
+          // elements are mapped back.
+          ...(memberNames.length
+            ? [
+                b.ArrowFunctionExpression({
+                  params: [],
+                  body: b.ArrayExpression({
+                    elements: memberNames.map((name) => b.Identifier({ name })),
+                  }),
+                  expression: true,
+                }),
+              ]
+            : []),
+        ],
       })
       const sideEffectNode: t.CallExpression | false =
         sideEffect &&
@@ -571,13 +584,9 @@ export function createFakeJsPlugin({
       }
 
       if (sourcemap) {
-        for (const [i, child] of (
-          children.elements as t.StringLiteral[]
-        ).entries()) {
-          Object.assign(declaration.children[i], {
-            start: child.start,
-            end: child.end,
-          })
+        for (const [i, declChild] of declaration.children.entries()) {
+          const child = children.elements[i] as t.StringLiteral
+          Object.assign(declChild, { start: child.start, end: child.end })
         }
       }
 

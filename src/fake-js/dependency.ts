@@ -49,32 +49,38 @@ export function collectParams(node: t.Node): TypeParams {
 }
 
 /**
- * Member names of a namespace. Reported to the bundler as unresolved globals,
- * so no top-level binding takes a name that a member would shadow.
+ * Member names of a namespace, including those of nested namespaces. Reported
+ * to the bundler as unresolved globals, so no top-level binding takes a name
+ * that a member would shadow.
  */
 export function collectNamespaceMembers(node: t.Node): string[] {
-  if (
-    node.type !== 'TSModuleDeclaration' ||
-    node.kind === 'global' ||
-    is.StringLiteral(node.id) ||
-    node.body?.type !== 'TSModuleBlock'
-  ) {
-    return []
-  }
-
   const names: string[] = []
-  for (const stmt of node.body.body) {
-    const decl =
-      stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt
-    if (decl?.type === 'VariableDeclaration') {
-      for (const { id } of decl.declarations) {
-        if (id.type === 'Identifier') names.push(id.name)
+  collect(node)
+  return names
+
+  function collect(node: t.Node) {
+    if (
+      node.type !== 'TSModuleDeclaration' ||
+      node.kind === 'global' ||
+      is.StringLiteral(node.id) ||
+      node.body?.type !== 'TSModuleBlock'
+    ) {
+      return
+    }
+
+    for (const stmt of node.body.body) {
+      const decl =
+        stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt
+      if (decl?.type === 'VariableDeclaration') {
+        for (const { id } of decl.declarations) {
+          if (id.type === 'Identifier') names.push(id.name)
+        }
+      } else if (decl && 'id' in decl && decl.id?.type === 'Identifier') {
+        names.push(decl.id.name)
       }
-    } else if (decl && 'id' in decl && decl.id?.type === 'Identifier') {
-      names.push(decl.id.name)
+      if (decl) collect(decl)
     }
   }
-  return names
 }
 
 export async function collectDependencies(

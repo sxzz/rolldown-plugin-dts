@@ -202,6 +202,31 @@ export declare namespace CreateOne {
 export {};"
 `;
 
+exports[`dts input > deconflicts renamed imports from namespace members named like a type parameter 1`] = `
+"// type-param.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace CreateOne {
+  interface Response {
+    data: Response$1;
+  }
+  interface Box<Response> {
+    value: Response;
+  }
+}"
+`;
+
+exports[`dts input > deconflicts renamed imports from nested namespace members 1`] = `
+"// nested.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace A {
+  namespace B {
+    interface Response {
+      data: Response$1;
+    }
+  }
+}"
+`;
+
 exports[`dts input > default chunk name 2`] = `
 "// input1.d.mts
 import { t as User } from "./types-RNYvPRwl.js";
