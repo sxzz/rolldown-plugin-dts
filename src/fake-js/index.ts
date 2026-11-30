@@ -18,6 +18,7 @@ import {
 } from './dependency.ts'
 import {
   collectModuleExports,
+  hasImplicitExports,
   inlineExportDeclaration,
   planChunkExports,
   resolveAllModuleExports,
@@ -214,9 +215,16 @@ export function createFakeJsPlugin({
     }
 
     const { program } = file
-    moduleExportsMap.set(id, await collectModuleExports(this, program.body, id))
+    const implicitExports =
+      !this.getModuleInfo(id)?.isEntry && hasImplicitExports(program.body)
+    moduleExportsMap.set(
+      id,
+      await collectModuleExports(this, program.body, id, implicitExports),
+    )
     resolvedModuleExports = undefined
     const identifierMap: Record<string, number> = Object.create(null)
+    const exportedNames = new Set<string>()
+    const implicitExportBindings: t.Identifier[] = []
 
     if (!warnedCjsDtsInputs.has(id) && program.body.some(isCjsDtsInputSyntax)) {
       warnedCjsDtsInputs.add(id)
@@ -453,8 +461,32 @@ export function createFakeJsPlugin({
         // replace the whole statement
         setStmt(runtimeAssignment)
       } else {
+        if (isExportDecl) {
+          for (const binding of bindings) {
+            exportedNames.add(binding.name)
+          }
+        } else if (implicitExports && !sideEffect) {
+          implicitExportBindings.push(...bindings)
+        }
         // replace declaration, keep `export`
         setDecl(runtimeAssignment)
+      }
+    }
+
+    if (implicitExportBindings.length) {
+      const specifiers: t.ExportSpecifier[] = []
+      for (const binding of implicitExportBindings) {
+        if (exportedNames.has(binding.name)) continue
+        exportedNames.add(binding.name)
+        specifiers.push(
+          b.ExportSpecifier({
+            local: b.Identifier({ name: binding.name }),
+            exported: b.Identifier({ name: binding.name }),
+          }),
+        )
+      }
+      if (specifiers.length) {
+        appendStmts.push(b.ExportNamedDeclaration({ specifiers }))
       }
     }
 
