@@ -531,6 +531,120 @@ describe('dts input', () => {
     expect(snapshot).toMatchSnapshot()
   })
 
+  test.each([
+    'index',
+    'qualified',
+    'local',
+    'merged',
+    'type-shadowed',
+    'private-merged',
+    'private-nested',
+    'private-renamed',
+    'private-nested-blocks',
+    'type-export',
+    'type-export-specifier',
+  ])(
+    'retains declarations referenced by namespace import aliases (%s)',
+    async (input) => {
+      /// @case A namespace exports an import-equals alias to a named or namespace import.
+      /// @expect Module dependencies survive and namespace-local aliases keep their original binding.
+      const { snapshot } = await rolldownBuild(
+        [
+          path.resolve(
+            dirname,
+            `fixtures/dts-namespace-import-equals/${input}.d.ts`,
+          ),
+        ],
+        [dts({ dtsOnly: true })],
+        { treeshake: true },
+      )
+      const target = ['type-shadowed', 'private-merged'].includes(input)
+        ? 'Item'
+        : 'Refs'
+      expect(snapshot).toContain(`enum ${target}`)
+      if (input === 'type-shadowed')
+        expect(snapshot).not.toContain('Alias = source.Item')
+      if (
+        [
+          'private-merged',
+          'private-nested',
+          'private-renamed',
+          'private-nested-blocks',
+          'type-export',
+          'type-export-specifier',
+        ].includes(input)
+      )
+        expect(snapshot).not.toContain('Alias = Refs.Item')
+      if (input === 'index') expect(snapshot).not.toContain('Unused')
+      expect(snapshot).not.toContain('Alias = ExternalRefs')
+      expect(snapshot).toMatchSnapshot()
+    },
+  )
+
+  test('preserves namespace qualifiers in import-equals aliases', async () => {
+    /// @case A namespace aliases qualified class, interface, type, function and const exports.
+    /// @expect Aliases retain the namespace qualifier required by TypeScript's import-equals grammar.
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-import-equals/values-entry.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { treeshake: true },
+    )
+    const ts = (await import('typescript')).default
+    const temporaryDirectory = await mkdtemp(
+      path.join(os.tmpdir(), 'dts-import-equals-'),
+    )
+    try {
+      const output = path.join(temporaryDirectory, 'bundle.d.ts')
+      await writeFile(output, snapshot)
+      const program = ts.createProgram([output], {
+        strict: true,
+        noEmit: true,
+        types: [],
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      })
+      expect(
+        ts
+          .getPreEmitDiagnostics(program)
+          .map((diagnostic) =>
+            ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+          ),
+      ).toEqual([])
+    } finally {
+      await rm(temporaryDirectory, { recursive: true, force: true })
+    }
+    expect(snapshot).toMatch(/import AliasClass = [\w$]+\.Klass;/)
+    expect(snapshot).toMatch(/import AliasInterface = [\w$]+\.Contract;/)
+    expect(snapshot).toMatch(/import AliasType = [\w$]+\.Kind;/)
+    expect(snapshot).toMatch(/import AliasFunction = [\w$]+\.make;/)
+    expect(snapshot).toMatch(/import AliasValue = [\w$]+\.value;/)
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('preserves ambient-module import aliases', async () => {
+    /// @case An ambient module imports an enum whose name also exists at module scope.
+    /// @expect An import-equals alias retains the ambient-module import binding.
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-import-equals/ambient-entry.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { treeshake: true, external: ['pkg'] },
+    )
+    expect(snapshot).toContain("import { Refs } from 'pkg'")
+    expect(snapshot).toContain('import Alias = Refs;')
+    expect(snapshot).not.toContain('Alias = Refs$')
+    expect(snapshot).toMatchSnapshot()
+  })
+
   test('warns for CommonJS dts input syntax', async () => {
     const warnings: string[] = []
 
