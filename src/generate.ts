@@ -1,6 +1,7 @@
 import { access } from 'node:fs/promises'
 import path from 'node:path'
 import { createDebug } from 'obug'
+import { ResolverFactory } from 'rolldown/experimental'
 import {
   filename_to_dts,
   RE_DTS,
@@ -96,6 +97,7 @@ export function createGeneratePlugin(
   }
 
   let loadSource: PluginContext['load']
+  let packageResolver: ResolverFactory | undefined
   const declarationGenerator = createGenerator(
     options,
     () =>
@@ -110,7 +112,18 @@ export function createGeneratePlugin(
             ]),
           ],
     async (id) => {
-      await loadSource({ id, resolveDependencies: false })
+      // Rolldown keeps the package type from the first load of a module, so pass
+      // the file's package.json in case this load comes before any JS import.
+      // `symlinks: false` stops a symlinked id from resolving to its target,
+      // which would fail the `resolved.path === id` check.
+      packageResolver ??= new ResolverFactory({ symlinks: false })
+      const resolved = await packageResolver.async(path.dirname(id), id)
+      await loadSource({
+        id,
+        resolveDependencies: false,
+        packageJsonPath:
+          resolved.path === id ? resolved.packageJsonPath : undefined,
+      })
       // Cached modules may not run their transform hooks again in watch mode.
       const module = dtsMap.get(filename_to_dts(id, languageContext))
       if (module) declarationGenerator.addFile?.(module.code, module.id)
@@ -122,6 +135,7 @@ export function createGeneratePlugin(
 
     async buildStart(options) {
       loadSource = this.load.bind(this)
+      packageResolver = undefined
       await declarationGenerator.init?.()
 
       dtsOnlyEntries.clear()
