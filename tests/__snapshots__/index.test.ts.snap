@@ -150,6 +150,17 @@ export declare const { depth }: {
 };"
 `;
 
+exports[`dts input > bundles namespace members named with reserved words 1`] = `
+"// reserved.d.ts
+export declare namespace A {
+  interface package {}
+  namespace B {
+    interface static {}
+    const [yield]: [number];
+  }
+}"
+`;
+
 exports[`dts input > custom chunk name 2`] = `
 "// chunks/RNYvPRwl-types.d.ts
 interface User {
@@ -179,6 +190,17 @@ export declare namespace CreateOne {
 }"
 `;
 
+exports[`dts input > deconflicts renamed imports from destructured namespace members 1`] = `
+"// destructured.d.ts
+import { handler as handler$1 } from "./handler.js";
+export declare namespace A {
+  namespace B {
+    const [handler]: [number];
+    const callback: typeof handler$1;
+  }
+}"
+`;
+
 exports[`dts input > deconflicts renamed imports from dotted namespace members 1`] = `
 "// dotted.d.ts
 import { Response as Response$1 } from "./dep.js";
@@ -200,6 +222,31 @@ export declare namespace CreateOne {
   }
 }
 export {};"
+`;
+
+exports[`dts input > deconflicts renamed imports from namespace members named like a type parameter 1`] = `
+"// type-param.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace CreateOne {
+  interface Response {
+    data: Response$1;
+  }
+  interface Box<Response> {
+    value: Response;
+  }
+}"
+`;
+
+exports[`dts input > deconflicts renamed imports from nested namespace members 1`] = `
+"// nested.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace A {
+  namespace B {
+    interface Response {
+      data: Response$1;
+    }
+  }
+}"
 `;
 
 exports[`dts input > default chunk name 2`] = `
