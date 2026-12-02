@@ -1,6 +1,7 @@
 import { b, walk } from 'yuku'
-import { is, isIdentifierName } from 'yuku/utils'
+import { is, isIdentifierName, isStrictReservedWord } from 'yuku/utils'
 import {
+  collectPatternIdentifiers,
   getIdentifierIndex,
   getIdFromTSEntityName,
   isReferenceId,
@@ -73,13 +74,19 @@ export function collectNamespaceMembers(node: t.Node): string[] {
         stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt
       if (decl?.type === 'VariableDeclaration') {
         for (const { id } of decl.declarations) {
-          if (id.type === 'Identifier') names.push(id.name)
+          for (const { name } of collectPatternIdentifiers(id)) add(name)
         }
       } else if (decl && 'id' in decl && decl.id?.type === 'Identifier') {
-        names.push(decl.id.name)
+        add(decl.id.name)
       }
       if (decl) collect(decl)
     }
+  }
+
+  function add(name: string) {
+    // A reserved word cannot be referenced in module code, and the bundler never
+    // picks one for a top-level binding, so there is nothing to reserve.
+    if (!isStrictReservedWord(name, true)) names.push(name)
   }
 }
 
