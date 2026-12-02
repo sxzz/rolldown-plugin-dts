@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   symlink,
@@ -468,12 +469,21 @@ test('tsgo CLI fails on type errors with `typecheck`', async () => {
     await unchecked.dispose()
   }
 
+  // Point the OS temp dir at a fresh directory, so temp directories created by
+  // tests running in parallel cannot be mistaken for a leak.
+  const tempDir = await mkdtemp(path.join(tmpdir(), 'tsgo-cli-cleanup-'))
+  vi.stubEnv('TMPDIR', tempDir)
+  vi.stubEnv('TEMP', tempDir)
+  vi.stubEnv('TMP', tempDir)
   const checked = new TsgoCliGenerator({ ...options, typecheck: true })
   try {
     await expect(checked.init()).rejects.toThrow(
       /tsgo process exited.*error\.ts.*TS2322/s,
     )
+    expect(await readdir(tempDir)).toEqual([])
   } finally {
     await checked.dispose()
+    vi.unstubAllEnvs()
+    await rm(tempDir, { recursive: true, force: true })
   }
 })

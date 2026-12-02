@@ -17,12 +17,12 @@ export declare const test: import("arktype/internal/variants/object.ts").ObjectT
 exports[`tsc > import JSON 1`] = `
 "// index.d.ts
 declare namespace foo_json_d_exports {
-  export { age, __json_default_export as default, name };
+  export { age, __json_default_export as default, name$1 as name };
 }
-export declare let name: string;
+declare let name$1: string;
 export declare let age: number;
 declare namespace __json_default_export {
-  export { name, age };
+  export { name$1 as name, age };
 }
 declare namespace bar_json_d_exports {
   export { _exports$1 as default };
@@ -250,7 +250,7 @@ declare namespace __json_default_export$1 {
 declare const _exports: {
   key: string;
 }[];
-export { _exports as arrayOfObjects, _exports$1 as bar, bar_json_d_exports as barNs, __json_default_export as foo, foo_json_d_exports as fooNs, invalid_json_d_exports as invalidNs, __json_default_export$1 as nested };"
+export { _exports as arrayOfObjects, _exports$1 as bar, bar_json_d_exports as barNs, __json_default_export as foo, foo_json_d_exports as fooNs, invalid_json_d_exports as invalidNs, name$1 as name, __json_default_export$1 as nested };"
 `;
 
 exports[`tsc > multi declarations 1`] = `

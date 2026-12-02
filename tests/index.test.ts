@@ -476,6 +476,61 @@ describe('dts input', () => {
     expect(snapshot).toMatchSnapshot()
   })
 
+  test('deconflicts renamed imports from namespace members named like a type parameter', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/type-param.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from nested namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/nested.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from destructured namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/destructured.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./handler.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('bundles namespace members named with reserved words', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/reserved.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
   test('warns for CommonJS dts input syntax', async () => {
     const warnings: string[] = []
 

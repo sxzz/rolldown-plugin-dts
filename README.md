@@ -110,11 +110,15 @@ dts({
 | `resolver`        | Resolve declaration imports with `oxc` or `tsc`.                                                                     | `oxc`                   |
 | `cjsDefault`      | Convert a single default export to `export =`.                                                                       | `false`                 |
 | `sideEffects`     | Mark declaration modules as having side effects.                                                                     | `false`                 |
-| `typecheck`       | Fail the build on type errors. Not supported by `oxc`.                                                               | `false`                 |
+| `typecheck`       | Fail the build on type errors, including declaration emit errors. Not supported by `oxc`.                            | `false`                 |
 | `logger`          | Logger implementing `info`, `warn`, and `error`.                                                                     | `console`               |
 
 `tsc.*`, `oxc.*`, `tsgo.*`, and `tsrs.*` apply only to their respective
 generators.
+
+Without `typecheck`, declarations are emitted whenever TypeScript produces
+them, even if it reports errors. For example, a type that cannot be
+serialized becomes `any`. Enable `typecheck` to fail the build on such errors.
 
 `entry` filters Rolldown entries. It never adds declarations for files that
 are not entries. For example, to skip declarations for icon entries:
