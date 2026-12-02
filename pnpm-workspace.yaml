@@ -30,11 +30,11 @@ catalog:
   prettier: ^3.10.1
   rolldown: ^1.4.0
   ts-macro: ^0.3.7
-  tsdown: ^0.23.7
+  tsdown: ^0.23.8
   tsnapi: ^1.6.1
   tsrs: 7.1.0-beta.tsrs7
   typescript: ^6.0.3
-  typescript-next: 'npm:typescript@7.1.0-dev.20261201.1'
+  typescript-next: 'npm:typescript@7.1.0-dev.20261202.1'
   vitest: ^5.1.2
   vue: ^3.5.46
   vue-tsc: ^3.3.14
@@ -44,4 +44,4 @@ catalogs:
     dts-resolver: ^3.0.0
     get-tsconfig: 5.0.0-beta.6
     obug: ^3.0.0
-    yuku: ^0.29.0
+    yuku: ^0.30.0
