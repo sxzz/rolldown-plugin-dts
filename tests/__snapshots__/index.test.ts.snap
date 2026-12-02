@@ -278,6 +278,63 @@ exports[`dts input > input object 1`] = `
 export declare class Foo {}"
 `;
 
+exports[`dts input > preserves namespace self-import queries (collision) 1`] = `
+"// collision.d.ts
+declare const __namespaceTypeof1: typeof Details;
+export declare const __namespaceTypeof0: {
+  marker: 'existing';
+};
+export declare class Details {
+  readonly value: number;
+}
+export declare namespace api {
+  const Details: typeof __namespaceTypeof1;
+}
+export {};"
+`;
+
+exports[`dts input > preserves namespace self-import queries (generic) 1`] = `
+"// generic.d.ts
+declare const __namespaceTypeof0: typeof make;
+declare const __namespaceTypeof1: typeof make;
+export declare function make<T>(value: T): T;
+export declare namespace api {
+  type Concrete = typeof __namespaceTypeof0<string>;
+  type Local<T> = typeof __namespaceTypeof1<T>;
+  function make<T>(value: T): unknown;
+}
+export {};"
+`;
+
+exports[`dts input > preserves namespace self-import queries (index) 1`] = `
+"// index.d.ts
+declare const __namespaceTypeof0: typeof Details;
+export declare class Details {
+  readonly value: number;
+}
+export declare function deserialize(): unknown;
+export declare namespace deserialize {
+  var Details: typeof __namespaceTypeof0;
+  var copy: typeof Details;
+}
+export {};"
+`;
+
+exports[`dts input > preserves namespace self-import queries (merged) 1`] = `
+"// merged.d.ts
+declare const __namespaceTypeof0: typeof Details;
+export declare class Details {
+  readonly value: number;
+}
+export declare namespace api {
+  const Factory: typeof __namespaceTypeof0;
+}
+export declare namespace api {
+  const Details: string;
+}
+export {};"
+`;
+
 exports[`dts input > renamed bindings in binding patterns 1`] = `
 "// index.d.ts
 declare const { depth }: {
