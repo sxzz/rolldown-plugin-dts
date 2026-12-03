@@ -3,11 +3,6 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { normalizePath } from '@sxzz/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import {
-  createGenerator,
-  TsgoCliGenerator,
-  TsgoGenerator,
-} from '../src/generator/index.ts'
 import { resolveOptions, type Options } from '../src/options.ts'
 import { mockRequire } from '../src/utils/require.ts'
 import type { CustomLanguage } from '../src/custom-language.ts'
@@ -29,11 +24,6 @@ const TYPESCRIPT_API_PATH = path.join(
   MOCK_ROOT,
   'typescript/dist/api/async/api.js',
 )
-const TYPESCRIPT_EXE_PATH_MODULE = path.join(
-  MOCK_ROOT,
-  'typescript/lib/getExePath.js',
-)
-const TSGO_EXE = path.join(MOCK_ROOT, 'tsgo')
 const CUSTOM_MODULE_PATH = path.join(MOCK_ROOT, 'xxx/lib/index.js')
 const CUSTOM_MODULE_URL = pathToFileURL(CUSTOM_MODULE_PATH).href
 const CUSTOM_API_PATH = path.join(MOCK_ROOT, 'xxx/dist/api/async/api.js')
@@ -62,8 +52,6 @@ function mockInstalled([ts, custom]: Installed) {
       case normalizePath(CUSTOM_MODULE_PATH):
         if (!custom) throw new Error(`Cannot find module '${id}'`)
         return custom === 6 || custom === 'api' ? { createProgram() {} } : {}
-      case normalizePath(TYPESCRIPT_EXE_PATH_MODULE):
-        return () => TSGO_EXE
       case 'typescript/package.json':
       case normalizePath(TYPESCRIPT_PACKAGE_JSON_PATH): {
         if (!ts) throw new Error(`Cannot find module '${id}'`)
@@ -174,41 +162,16 @@ function formatTitle(fixture: Fixture): string {
   return `${parts.join(' ')} => ${result}`
 }
 
-describe('TypeScript 7.0 CLI backend (deprecated)', () => {
-  const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
-
-  test.each([undefined, 'tsgo' as const])(
-    'uses the tsgo CLI with a deprecation warning (generator=%s)',
-    (generator) => {
-      mockInstalled([7, false])
-      const log = logger()
-      const resolved = resolveOptions({
-        tsconfig: TSCONFIG,
-        generator,
-        logger: log,
-      })
-      expect(resolved.generator).toBe('tsgo')
-      expect(resolved.tsgo.path).toBe(TSGO_EXE)
-      // The deprecation replaces the generic experimental warning.
-      expect(log.warn).toHaveBeenCalledOnce()
-      expect(log.warn).toHaveBeenCalledWith(
-        expect.stringContaining('deprecated'),
-      )
-      expect(createGenerator(resolved, () => undefined)).toBeInstanceOf(
-        TsgoCliGenerator,
-      )
-    },
-  )
-
-  test('requires a tsconfig file', () => {
-    mockInstalled([7, false])
-    expect(() => resolveOptions({ tsconfig: false })).toThrow(
-      'The `tsgo` generator requires a tsconfig file',
-    )
+describe('resolve generator', () => {
+  test('rejects `typecheck` with oxc', () => {
+    expect(() =>
+      resolveOptions({ generator: 'oxc', tsconfig: TSCONFIG, typecheck: true }),
+    ).toThrow('The `typecheck` option is not supported by the `oxc` generator')
   })
 
   test('warns when options of a generator that is not inferred are ignored', () => {
-    mockInstalled([7, false])
+    mockInstalled(['next', false])
+    const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
     const log = logger()
     resolveOptions({
       tsconfig: TSCONFIG,
@@ -233,55 +196,6 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
       logger: explicit,
     })
     expect(explicit.warn).not.toHaveBeenCalled()
-  })
-
-  test('does not support custom languages', () => {
-    mockInstalled([7, false])
-    expect(() =>
-      resolveOptions({
-        tsconfig: TSCONFIG,
-        customLanguages: [plainLanguage],
-        logger: logger(),
-      }),
-    ).toThrow('does not support custom languages')
-  })
-
-  test('still rejects the tsc generator', () => {
-    mockInstalled([7, false])
-    expect(() => resolveOptions({ tsconfig: false, generator: 'tsc' })).toThrow(
-      'classic TypeScript API required by tsc',
-    )
-  })
-
-  test('prefers oxc with isolatedDeclarations', () => {
-    mockInstalled([7, false])
-    expect(
-      resolveOptions({
-        tsconfig: false,
-        compilerOptions: { isolatedDeclarations: true },
-      }).generator,
-    ).toBe('oxc')
-  })
-
-  test('TypeScript 7.1 does not use the CLI backend', () => {
-    mockInstalled(['next', false])
-    const log = logger()
-    const resolved = resolveOptions({ tsconfig: TSCONFIG, logger: log })
-    expect(resolved.tsgo.path).toBeUndefined()
-    expect(log.warn).not.toHaveBeenCalledWith(
-      expect.stringContaining('deprecated'),
-    )
-    expect(createGenerator(resolved, () => undefined)).toBeInstanceOf(
-      TsgoGenerator,
-    )
-  })
-})
-
-describe('resolve generator', () => {
-  test('rejects `typecheck` with oxc', () => {
-    expect(() =>
-      resolveOptions({ generator: 'oxc', tsconfig: TSCONFIG, typecheck: true }),
-    ).toThrow('The `typecheck` option is not supported by the `oxc` generator')
   })
 
   test('preserves a custom generator without compiler inference', () => {
@@ -334,6 +248,13 @@ describe('resolve generator', () => {
     {
       installed: ['next', false],
       expected: 'The `tsgo` generator requires a tsconfig file',
+      isThrow: true,
+    },
+    // TypeScript 7.0 provides neither the classic API nor declaration emit.
+    {
+      installed: [7, false],
+      tsconfig: TSCONFIG,
+      expected: 'does not provide the classic TypeScript API required by tsc',
       isThrow: true,
     },
     //#endregion
@@ -427,6 +348,13 @@ describe('resolve generator', () => {
       tsgo: { moduleUrl: CUSTOM_MODULE_URL },
       tsconfig: TSCONFIG,
       expected: 'tsgo',
+    },
+    {
+      installed: [7, false],
+      generator: 'tsgo',
+      tsconfig: TSCONFIG,
+      expected: 'The selected TypeScript version does not support tsgo',
+      isThrow: true,
     },
     {
       installed: [6, 7],
