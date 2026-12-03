@@ -67,7 +67,7 @@
     "@vue/language-core": "~3.2.0 || ~3.3.0",
     "rolldown": "^1.2.0",
     "tsrs": "*",
-    "typescript": "^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0",
+    "typescript": "^5.0.0 || ^6.0.0 || ~7.1.0-0",
     "vue-tsc": "~3.2.0 || ~3.3.0"
   },
   "peerDependenciesMeta": {
