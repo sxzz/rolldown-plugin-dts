@@ -1,7 +1,6 @@
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { styleText } from 'node:util'
 import {
-  getPackageInfo,
   require,
   tryRequire,
   tryResolve,
@@ -52,21 +51,6 @@ export function tryLoadTsgoApi(
   const apiPath = resolveSubpath(compiler, modulePath, 'async')
   const api = apiPath ? tryRequire<typeof TsgoApiModule>(apiPath) : undefined
   return api?.Program?.prototype.getDeclarationEmit ? api : undefined
-}
-
-/**
- * Whether `moduleUrl` is the installed TypeScript 7.0, which only ships the
- * `tsgo` CLI without the declaration emit API.
- *
- * @deprecated Remove together with the CLI backend in the next minor.
- */
-export function isLegacyTsgo(moduleUrl: string | undefined): boolean {
-  return (
-    moduleUrl != null &&
-    moduleUrl === getDefaultTsgoModuleUrl() &&
-    !!getPackageInfo('typescript')?.version.startsWith('7.0.') &&
-    !tryLoadTsgoApi(moduleUrl)
-  )
 }
 
 export function loadTsgoApi(

@@ -1,7 +1,0 @@
-{
-  "compilerOptions": {
-    "declaration": true,
-    "allowImportingTsExtensions": true
-  },
-  "include": ["index.ts"]
-}

@@ -14,7 +14,6 @@ import {
   type ContentMapperConfig,
 } from './content-mapper.ts'
 import { LanguageContext, type CustomLanguage } from './custom-language.ts'
-import { resolveTsgoPath } from './generator/tsgo-cli.ts'
 import {
   createVueLanguage,
   createVueLanguageMetadata,
@@ -22,7 +21,6 @@ import {
 } from './tsc/vue.ts'
 import {
   getDefaultTsgoModuleUrl,
-  isLegacyTsgo,
   loadTsgoApi,
   tryLoadTsgoApi,
   type NativeCompiler,
@@ -54,8 +52,8 @@ export interface Options {
    * - A custom {@link Generator} implementation can be provided directly.
    *
    * When omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,
-   * `'tsgo'` when TypeScript exposes the declaration emit API or is 7.0
-   * (deprecated CLI backend), and `'tsc'` otherwise. Volar-based custom languages require `'tsc'`.
+   * `'tsgo'` when TypeScript exposes the declaration emit API, and `'tsc'`
+   * otherwise. Volar-based custom languages require `'tsc'`.
    *
    * @default Inferred from the TypeScript configuration and installed compiler.
    */
@@ -280,7 +278,6 @@ export interface TsgoOptions {
 
   /**
    * Path passed to the TypeScript 7 API as `tsserverPath`.
-   * With the deprecated TypeScript 7.0 backend, the `tsgo` executable to run.
    */
   path?: string
 
@@ -465,11 +462,7 @@ export function resolveOptions({
     if (compilerOptions.isolatedDeclarations) {
       generator = 'oxc'
     } else {
-      generator =
-        tryLoadTsgoApi(defaultTsgoModuleUrl) ||
-        isLegacyTsgo(defaultTsgoModuleUrl)
-          ? 'tsgo'
-          : 'tsc'
+      generator = tryLoadTsgoApi(defaultTsgoModuleUrl) ? 'tsgo' : 'tsc'
     }
 
     for (const [name, options] of Object.entries({ oxc, tsgo, tsrs })) {
@@ -508,13 +501,6 @@ export function resolveOptions({
     )
   }
 
-  const legacyTsgo = generator === 'tsgo' && isLegacyTsgo(tsgo.moduleUrl)
-  if (legacyTsgo && customLanguages.length) {
-    throw new Error(
-      "The `tsgo` generator on TypeScript 7.0 does not support custom languages. Upgrade to TypeScript >=7.1, enable `isolatedDeclarations` or set `generator: 'oxc'` to use Oxc instead, or install TypeScript 6.0 or below.",
-    )
-  }
-
   const native =
     generator === 'tsgo' ? tsgo : generator === 'tsrs' ? tsrs : undefined
   if (customLanguages.length && !isUsingVolar && native && !native.vfs) {
@@ -535,52 +521,44 @@ export function resolveOptions({
         `The \`${compiler}\` generator requires a tsconfig file to be specified.`,
       )
     }
-    if (legacyTsgo) {
-      optionsLogger.warn(
-        'The `tsgo` generator on TypeScript 7.0 is deprecated and will be removed in the next minor. Upgrade to TypeScript 7.1 or later.',
-      )
-    } else if (compiler === 'tsrs' && !warnedTsrs) {
+    if (compiler === 'tsrs' && !warnedTsrs) {
       warnedTsrs = true
       optionsLogger.warn(
         'tsrs support is experimental. Some options will be unavailable.',
       )
     }
-    if (legacyTsgo) {
-      tsgo.path ??= resolveTsgoPath(optionsLogger)
-    } else {
-      loadTsgoApi(native.moduleUrl, optionsLogger, compiler)
+    loadTsgoApi(native.moduleUrl, optionsLogger, compiler)
 
-      const contentMappers: ContentMapperConfig[] | undefined = (
-        resolvedTsconfig as any
-      )?.contentMappers
-      if (contentMappers?.length) {
-        if (!native.runExternalCode) {
-          throw new Error(
-            `Content mappers require \`${compiler}.runExternalCode: true\`.`,
-          )
-        }
-        if (native.vfs) {
-          throw new Error(
-            `Content mappers cannot be combined with \`${compiler}.vfs\`.`,
-          )
-        }
-        languageContext.contentMapperExtensions = getContentMapperExtensions(
-          tsconfig,
-          contentMappers,
-          tsconfigCache,
-        )
-        languageContext.patterns.push(
-          ...languageContext.contentMapperExtensions.map(
-            (extension) => new RegExp(`${escapeRegExp(extension)}$`),
-          ),
+    const contentMappers: ContentMapperConfig[] | undefined = (
+      resolvedTsconfig as any
+    )?.contentMappers
+    if (contentMappers?.length) {
+      if (!native.runExternalCode) {
+        throw new Error(
+          `Content mappers require \`${compiler}.runExternalCode: true\`.`,
         )
       }
-
-      if (sourcemap && !resolvedTsconfig?.compilerOptions?.declarationMap) {
-        optionsLogger.warn(
-          `The \`${compiler}\` generator requires \`compilerOptions.declarationMap: true\` in your tsconfig file for source mappings. The plugin's \`sourcemap\` option does not override the tsconfig.`,
+      if (native.vfs) {
+        throw new Error(
+          `Content mappers cannot be combined with \`${compiler}.vfs\`.`,
         )
       }
+      languageContext.contentMapperExtensions = getContentMapperExtensions(
+        tsconfig,
+        contentMappers,
+        tsconfigCache,
+      )
+      languageContext.patterns.push(
+        ...languageContext.contentMapperExtensions.map(
+          (extension) => new RegExp(`${escapeRegExp(extension)}$`),
+        ),
+      )
+    }
+
+    if (sourcemap && !resolvedTsconfig?.compilerOptions?.declarationMap) {
+      optionsLogger.warn(
+        `The \`${compiler}\` generator requires \`compilerOptions.declarationMap: true\` in your tsconfig file for source mappings. The plugin's \`sourcemap\` option does not override the tsconfig.`,
+      )
     }
   }
   oxc.stripInternal ??= !!compilerOptions.stripInternal
