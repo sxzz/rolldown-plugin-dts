@@ -307,30 +307,14 @@ test('tree-shaking namespace import referenced by qualified name', async () => {
   expect(snapshot).not.toContain('foo')
 })
 
-test('deprecated options map to dtsOnly', () => {
-  for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
-    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
-    expect(resolveOptions({ [key]: true, logger }).dtsOnly).toBe(true)
-    expect(logger.warn).toHaveBeenCalledWith(
-      `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
-    )
-  }
-})
-
 test('dtsOnly rejects entry', () => {
-  for (const options of [
-    { dtsOnly: true },
-    { dtsInput: true },
-    { emitDtsOnly: true },
-  ]) {
-    expect(() =>
-      resolveOptions({
-        ...options,
-        entry: 'src/*.ts',
-        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      }),
-    ).toThrow('The `entry` option cannot be combined with `dtsOnly`')
-  }
+  expect(() =>
+    resolveOptions({
+      dtsOnly: true,
+      entry: 'src/*.ts',
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    }),
+  ).toThrow('The `entry` option cannot be combined with `dtsOnly`')
 })
 
 test('dtsOnly accepts source and declaration entries together', async () => {

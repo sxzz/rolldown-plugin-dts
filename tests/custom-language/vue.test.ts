@@ -71,7 +71,7 @@ describe('volar', () => {
           dts({
             tsconfig: path.resolve(root, 'tsconfig.build.json'),
             dtsOnly: true,
-            vue: true,
+            tsc: { vue: true },
           }),
         ],
         { external, tsconfig: path.resolve(root, 'tsconfig.build.json') },

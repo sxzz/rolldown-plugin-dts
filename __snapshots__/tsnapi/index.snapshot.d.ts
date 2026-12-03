@@ -26,7 +26,7 @@ export interface Logger {
   warn: (..._: any[]) => void;
   error: (..._: any[]) => void;
 }
-export interface Options extends DeprecatedOptions {
+export interface Options {
   generator?: "tsc" | "oxc" | "tsgo" | "tsrs" | Generator;
   entry?: string | string[];
   cwd?: string;
@@ -61,21 +61,11 @@ export interface TscOptions {
 export declare function createFakeJsPlugin({ sourcemap, cjsDefault, sideEffects }: Pick<OptionsResolved, "sourcemap" | "cjsDefault" | "sideEffects">): Plugin;
 export declare function createGeneratePlugin(_: Pick<OptionsResolved, "generator" | "entry" | "cwd" | "tsconfig" | "tsconfigRaw" | "oxc" | "dtsOnly" | "languageContext" | "tsc" | "tsgo" | "tsrs" | "emitJs" | "sourcemap" | "typecheck">): Plugin;
 export declare function dts(_?: Options): Plugin[];
-export declare function resolveOptions({ generator, entry, cwd, dtsOnly, tsconfig, tsconfigRaw: overriddenTsconfigRaw, compilerOptions, sourcemap, resolver, cjsDefault, sideEffects, logger, customLanguages, typecheck, tsc, emitJs, oxc, tsgo, tsrs, ...deprecated }: Options): OptionsResolved;
+export declare function resolveOptions({ generator, entry, cwd, dtsOnly, tsconfig, tsconfigRaw: overriddenTsconfigRaw, compilerOptions, sourcemap, resolver, cjsDefault, sideEffects, logger, customLanguages, typecheck, tsc, emitJs, oxc, tsgo, tsrs }: Options): OptionsResolved;
 // #endregion
 
 // #region Referenced (internal)
-interface DeprecatedOptions {
-  dtsInput?: boolean;
-  emitDtsOnly?: boolean;
-  build?: TscOptions["build"];
-  incremental?: TscOptions["incremental"];
-  parallel?: TscOptions["parallel"];
-  eager?: TscOptions["eager"];
-  newContext?: TscOptions["newContext"];
-  vue?: TscOptions["vue"];
-}
-type OptionsResolved = Overwrite<Required<Omit<Options, "compilerOptions" | "customLanguages" | "tsc" | keyof DeprecatedOptions>>, {
+type OptionsResolved = Overwrite<Required<Omit<Options, "compilerOptions" | "customLanguages" | "tsc">>, {
   entry?: string[];
   tsconfig?: string;
   oxc: IsolatedDeclarationsOptions;
