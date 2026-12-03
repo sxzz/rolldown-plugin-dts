@@ -4,7 +4,7 @@ import { dts, type Options } from '../src/index.ts'
 import { fixture } from './utils.ts'
 
 // Both kinds of warnings: one of resolving options, one of a plugin hook.
-const OPTION_WARNING = 'The `dtsInput` option is deprecated'
+const OPTION_WARNING = 'The `tsrs` options are ignored'
 const HOOK_WARNING = 'cjs-syntax.d.ts uses CommonJS dts syntax'
 
 /**
@@ -14,7 +14,7 @@ async function build(options: Options) {
   const warnings: string[] = []
   const bundle = await rolldown({
     input: fixture('logger/cjs-syntax.d.ts'),
-    plugins: dts({ dtsInput: true, ...options }),
+    plugins: dts({ dtsOnly: true, tsrs: { vfs: true }, ...options }),
     onLog(level, log: RollupLog) {
       if (level === 'warn') warnings.push(log.message)
     },

@@ -1,7 +1,6 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { isDeepStrictEqual } from 'node:util'
 import {
   getTsconfig,
   readTsconfig,
@@ -41,7 +40,7 @@ export interface Logger {
   error: (...args: any[]) => void
 }
 
-export interface Options extends DeprecatedOptions {
+export interface Options {
   /**
    * The generator used to produce declaration files.
    *
@@ -208,32 +207,6 @@ export interface Options extends DeprecatedOptions {
   customLanguages?: CustomLanguage[]
 }
 
-interface DeprecatedOptions {
-  /** @deprecated Use `dtsOnly` instead. */
-  dtsInput?: boolean
-
-  /** @deprecated Use `dtsOnly` instead. */
-  emitDtsOnly?: boolean
-
-  /** @deprecated Use `tsc.build` instead. */
-  build?: TscOptions['build']
-
-  /** @deprecated Use `tsc.incremental` instead. */
-  incremental?: TscOptions['incremental']
-
-  /** @deprecated Use `tsc.parallel` instead. */
-  parallel?: TscOptions['parallel']
-
-  /** @deprecated Use `tsc.eager` instead. */
-  eager?: TscOptions['eager']
-
-  /** @deprecated Use `tsc.newContext` instead. */
-  newContext?: TscOptions['newContext']
-
-  /** @deprecated Use `tsc.vue` instead. */
-  vue?: TscOptions['vue']
-}
-
 export interface TscOptions {
   /**
    * Registers the built-in Vue language integration using `vue-tsc`.
@@ -355,12 +328,7 @@ export interface TsrsOptions {
 type Overwrite<T, U> = Pick<T, Exclude<keyof T, keyof U>> & U
 
 export type OptionsResolved = Overwrite<
-  Required<
-    Omit<
-      Options,
-      'compilerOptions' | 'customLanguages' | 'tsc' | keyof DeprecatedOptions
-    >
-  >,
+  Required<Omit<Options, 'compilerOptions' | 'customLanguages' | 'tsc'>>,
   {
     entry?: string[]
     tsconfig?: string
@@ -398,53 +366,17 @@ export function resolveOptions({
   oxc,
   tsgo,
   tsrs,
-  ...deprecated
 }: Options): OptionsResolved {
-  // No plugin context exists yet to report Rolldown logs
-  const optionsLogger = logger ?? console
-
-  for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
-    const value = deprecated[key]
-    if (value === undefined) continue
-    optionsLogger.warn(
-      `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
-    )
-    if (value) dtsOnly = true
-  }
-
   // A declaration-only build emits declarations for its inputs, which already
   // select the files.
   if (dtsOnly && entry !== undefined) {
     throw new Error(
-      'The `entry` option cannot be combined with `dtsOnly` (or the deprecated `dtsInput` and `emitDtsOnly`). Set Rolldown `input` to the files to emit declarations for instead.',
+      'The `entry` option cannot be combined with `dtsOnly`. Set Rolldown `input` to the files to emit declarations for instead.',
     )
   }
 
-  for (const key of [
-    'build',
-    'incremental',
-    'parallel',
-    'eager',
-    'newContext',
-    'vue',
-  ] as const) {
-    const value = deprecated[key]
-    if (value === undefined) continue
-
-    if (tsc?.[key] !== undefined && !isDeepStrictEqual(value, tsc[key])) {
-      throw new Error(
-        `The deprecated \`${key}\` option conflicts with \`tsc.${key}\`. Remove the top-level \`${key}\` option.`,
-      )
-    }
-    optionsLogger.warn(
-      `The top-level \`${key}\` option is deprecated. Use \`tsc.${key}\` instead.`,
-    )
-
-    // Legacy incremental: false follows tsconfig instead of disabling it.
-    if (tsc?.[key] === undefined && (key !== 'incremental' || value)) {
-      tsc = { ...tsc, [key]: value }
-    }
-  }
+  // No plugin context exists yet to report Rolldown logs
+  const optionsLogger = logger ?? console
 
   // Shared by every read of the tsconfig and its extends chain
   const tsconfigCache: TsconfigCache = new Map()

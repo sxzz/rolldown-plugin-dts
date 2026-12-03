@@ -696,35 +696,14 @@ describe('resolve generator', () => {
   )
 })
 
-test('deprecated options map to dtsOnly', () => {
-  for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
-    expect(
-      resolveOptions({ [key]: true, logger: createLogger() }).dtsOnly,
-    ).toBe(true)
-    expect(takeWarnings()).toEqual([
-      `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
-    ])
-  }
-})
-
 test('dtsOnly rejects entry', () => {
-  for (const options of [
-    { dtsOnly: true },
-    { dtsInput: true },
-    { emitDtsOnly: true },
-  ]) {
-    expect(() =>
-      resolveOptions({
-        ...options,
-        entry: 'src/*.ts',
-        logger: createLogger(),
-      }),
-    ).toThrow('The `entry` option cannot be combined with `dtsOnly`')
-  }
-  expect(takeWarnings()).toEqual([
-    'The `dtsInput` option is deprecated. Use `dtsOnly` instead.',
-    'The `emitDtsOnly` option is deprecated. Use `dtsOnly` instead.',
-  ])
+  expect(() =>
+    resolveOptions({
+      dtsOnly: true,
+      entry: 'src/*.ts',
+      logger: createLogger(),
+    }),
+  ).toThrow('The `entry` option cannot be combined with `dtsOnly`')
 })
 
 describe.each([
