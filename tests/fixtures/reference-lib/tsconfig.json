@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "declaration": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2020",
+    "types": [],
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["."]
+}
