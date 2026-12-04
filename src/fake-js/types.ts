@@ -29,6 +29,13 @@ export interface ModuleExports {
   exportAlls: ExportAllInfo[]
 }
 
+export interface ExportAliasMerge {
+  /** Local name to the exported name it shares with an inline export */
+  renames: Map<string, string>
+  /** The renamed declarations, exported by the declaration they merged with */
+  merged: Set<t.Node>
+}
+
 export interface ReExportInfo {
   source?: string
   local: string

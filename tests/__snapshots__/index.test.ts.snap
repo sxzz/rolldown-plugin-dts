@@ -278,6 +278,35 @@ exports[`dts input > input object 1`] = `
 export declare class Foo {}"
 `;
 
+exports[`dts input > keeps a declaration exported under the same name as an export alias 1`] = `
+"// index.d.ts
+export interface Thing {
+  readonly id: string;
+}
+export declare const Thing: {
+  make: (id: string) => Thing;
+};
+export declare const make: typeof Thing.make;
+export declare function idOf(thing: Thing): string;
+export declare const Resource: typeof Thing;"
+`;
+
+exports[`dts input > keeps a declaration exported under the same name as an export alias with preserveModules 1`] = `
+"// index.d.ts
+import { Thing, make } from "./mod.js";
+export declare function idOf(thing: Thing): string;
+export declare const Resource: typeof Thing;
+export { Thing, make };
+// mod.d.ts
+export interface Thing {
+  readonly id: string;
+}
+export declare const Thing: {
+  make: (id: string) => Thing;
+};
+export declare const make: typeof Thing.make;"
+`;
+
 exports[`dts input > renamed bindings in binding patterns 1`] = `
 "// index.d.ts
 declare const { depth }: {

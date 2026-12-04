@@ -531,6 +531,24 @@ describe('dts input', () => {
     expect(snapshot).toMatchSnapshot()
   })
 
+  test('keeps a declaration exported under the same name as an export alias', async () => {
+    const { snapshot } = await rolldownBuild(
+      [path.resolve(dirname, 'fixtures/dts-export-alias-same-name/index.d.ts')],
+      [dts({ dtsOnly: true })],
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('keeps a declaration exported under the same name as an export alias with preserveModules', async () => {
+    const { snapshot } = await rolldownBuild(
+      [path.resolve(dirname, 'fixtures/dts-export-alias-same-name/index.d.ts')],
+      [dts({ dtsOnly: true })],
+      {},
+      { preserveModules: true },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
   test('warns for CommonJS dts input syntax', async () => {
     const warnings: string[] = []
 

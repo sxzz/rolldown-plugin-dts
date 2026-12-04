@@ -19,7 +19,9 @@ import {
 import {
   collectModuleExports,
   inlineExportDeclaration,
+  mergeExportAliases,
   planChunkExports,
+  renameDependencies,
   resolveAllModuleExports,
   type ResolvedModuleExports,
 } from './exports.ts'
@@ -214,6 +216,7 @@ export function createFakeJsPlugin({
     }
 
     const { program } = file
+    const aliasMerge = mergeExportAliases(program.body)
     moduleExportsMap.set(id, await collectModuleExports(this, program.body, id))
     resolvedModuleExports = undefined
     const identifierMap: Record<string, number> = Object.create(null)
@@ -351,6 +354,7 @@ export function createFakeJsPlugin({
         childrenSet,
         identifierMap,
       )
+      if (aliasMerge) renameDependencies(deps, params, aliasMerge.renames)
       const children = Array.from(childrenSet).filter((child) =>
         bindings.every((b) => child !== b),
       )
@@ -367,7 +371,7 @@ export function createFakeJsPlugin({
         children,
         exportType: isDefaultExport
           ? 'default'
-          : isExportDecl
+          : isExportDecl || aliasMerge?.merged.has(decl)
             ? 'named'
             : undefined,
         comments: decl.comments && [...decl.comments],
