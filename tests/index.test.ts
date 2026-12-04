@@ -31,6 +31,20 @@ test('basic', async () => {
   expect(snapshot).toMatchSnapshot()
 })
 
+test('hoists lib reference directives before re-exports', async () => {
+  const { snapshot } = await rolldownBuild(
+    path.resolve(dirname, 'fixtures/reference-lib/index.ts'),
+    [
+      dts({
+        generator: 'tsc',
+        dtsOnly: true,
+        tsconfig: path.resolve(dirname, 'fixtures/reference-lib/tsconfig.json'),
+      }),
+    ],
+  )
+  expect(snapshot).toContain('/// <reference lib="es2020.intl"')
+})
+
 test('custom generator', async () => {
   const calls: string[] = []
   const generator: Generator = {

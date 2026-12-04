@@ -109,7 +109,7 @@ export function isHelperImport(node: t.Node): boolean {
   )
 }
 
-const REFERENCE_RE = /\/\s*<reference\s+(?:path|types)=/
+const REFERENCE_RE = /\/\s*<reference\s+(?:path|types|lib)=/
 export function collectReferenceDirectives(
   comment: readonly t.Comment[],
   negative = false,
