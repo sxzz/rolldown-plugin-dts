@@ -139,7 +139,7 @@ describe.each([
     generator = createGenerator({
       tsconfigOverrides: {
         compilerOptions: { declaration: true, strict: true },
-        include: ['index.ts'],
+        include: ['*.ts'],
       },
       sourcemap: false,
     })
@@ -172,10 +172,9 @@ describe.each([
     // The tsconfig is only replaced here, not by the updates below.
     expect(update).toHaveBeenCalledTimes(1)
 
-    // Every emit adds a filesystem layer with the changed file only. The
-    // second file only exists in the VFS and is not imported by another file.
-    const added = path.join(root, 'added.ts')
-    for (const [index, fileName] of [entry, added, entry, added].entries()) {
+    // Every emit adds a filesystem layer with the changed file only.
+    const other = path.join(root, 'other.ts')
+    for (const [index, fileName] of [entry, other, entry, other].entries()) {
       const output = await generator.emit(
         `${internal}export const value${index} = ${index}\n`,
         fileName,
@@ -187,7 +186,7 @@ describe.each([
     expect(update).toHaveBeenCalledTimes(5)
   })
 
-  test('applies an overridden `include` to VFS files', async () => {
+  test('applies an overridden `include` in VFS mode', async () => {
     const api = loadTsgoApi(moduleUrl, undefined, compiler)
     const getDefaultProject = vi.spyOn(
       api.Snapshot.prototype,
@@ -197,16 +196,18 @@ describe.each([
       vfs: true,
       tsconfigOverrides: {
         compilerOptions: { stripInternal: true },
-        include: ['index.ts', 'virtual/*.ts'],
+        include: ['index.ts', 'extra/*.ts'],
       },
     })
     await generator.init()
 
-    // The file only exists in the VFS and is not included by the tsconfig on
-    // disk, so it is in the requested project because of the override.
+    // The tsconfig on disk does not include the file, so it is in the
+    // requested project because of the override. On Windows, TypeScript Go
+    // does not match files that only exist in the VFS against `include`, so
+    // the file exists on disk.
     const output = await generator.emit(
       `${internal}export const added = 1\n`,
-      path.join(root, 'virtual/added.ts'),
+      path.join(root, 'extra/added.ts'),
     )
     expect(output.code).toContain('added')
     expect(output.code).not.toContain('internal')
