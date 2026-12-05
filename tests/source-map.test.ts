@@ -13,6 +13,7 @@ const tsconfig = path.resolve(
   'fixtures/source-map/tsconfig.json',
 )
 const tsgoModuleUrl = import.meta.resolve('typescript-next')
+const tsrsModuleUrl = import.meta.resolve('tsrs')
 
 beforeAll(async () => {
   await rm(tempDir, { recursive: true, force: true })
@@ -105,17 +106,22 @@ test('tsgo', async () => {
   validateSourceMap(sourcemap)
 })
 
-test.each([true, false])(
-  'tsgo sourcemap with tsconfig declarationMap=%s',
-  async (declarationMap) => {
-    const dir = path.join(tempDir, `source-map-tsgo-${declarationMap}`)
+test.each([
+  ['tsgo', true, tsgoModuleUrl],
+  ['tsgo', false, tsgoModuleUrl],
+  ['tsrs', true, tsrsModuleUrl],
+  ['tsrs', false, tsrsModuleUrl],
+] as const)(
+  '%s sourcemap with tsconfig declarationMap=%s',
+  async (compiler, declarationMap, moduleUrl) => {
+    const dir = path.join(tempDir, `source-map-${compiler}-${declarationMap}`)
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
     await build({
       input,
       plugins: [
         dts({
-          generator: 'tsgo',
-          tsgo: { moduleUrl: tsgoModuleUrl },
+          generator: compiler,
+          [compiler]: { moduleUrl },
           tsconfig: declarationMap
             ? tsconfig
             : path.resolve(
@@ -131,18 +137,12 @@ test.each([true, false])(
       write: true,
     })
 
-    const warning =
-      "The `tsgo` generator requires `compilerOptions.declarationMap: true` in your tsconfig file for source mappings. The plugin's `sourcemap` option does not override the tsconfig."
-    if (declarationMap) {
-      expect(logger.warn).not.toHaveBeenCalledWith(warning)
-      const sourcemap = await readFile(
-        path.resolve(dir, 'index.d.ts.map'),
-        'utf8',
-      )
-      validateSourceMap(sourcemap)
-    } else {
-      expect(logger.warn).toHaveBeenCalledWith(warning)
-    }
+    // The `sourcemap` option overrides the tsconfig.
+    const sourcemap = await readFile(
+      path.resolve(dir, 'index.d.ts.map'),
+      'utf8',
+    )
+    validateSourceMap(sourcemap)
   },
 )
 

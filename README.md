@@ -80,8 +80,9 @@ deprecated TypeScript 7.0 backend below.
 > [!WARNING]
 > With TypeScript 7.0, `tsgo` falls back to running the `tsgo` CLI. This backend
 > is deprecated and will be removed in the next minor; upgrade to TypeScript
-> 7.1 or later. It does not support custom languages, and among the `tsgo.*`
-> options only `tsgo.path` (the executable to run) applies.
+> 7.1 or later. It does not support custom languages or the `tsconfigRaw` and
+> `compilerOptions` overrides, and among the `tsgo.*` options only `tsgo.path`
+> (the executable to run) applies.
 
 `generator` also accepts an object implementing the exported `Generator`
 interface.
@@ -206,10 +207,9 @@ Experimental. Requires `typescript@7.1.0-beta` or a compatible version and a
 | `tsgo.runExternalCode` | Allow execution of content mappers configured in tsconfig.   | `false`                             |
 | `tsgo.vfs`             | Supply transformed source code through a virtual filesystem. | `false`                             |
 
-- The plugin's current `tsgo` implementation reads compiler settings from the
-  config file; `tsconfigRaw` and `compilerOptions` do not override them.
-- Declaration maps require `compilerOptions.declarationMap: true` in the config
-  file; setting only the plugin's `sourcemap: true` produces a warning.
+- `tsconfigRaw` and `compilerOptions` are merged over the config file for the
+  project of `tsconfig`. Projects it references keep their own settings, except
+  that `sourcemap: true` enables declaration maps for them as well.
 - With `tsgo.vfs: true`, source transforms must run before the dts transform hook.
   Non-Volar custom languages also require a `toTsFilename` mapping.
   Volar integrations, including `tsc.vue`, require `tsc`.

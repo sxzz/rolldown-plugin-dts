@@ -37,6 +37,7 @@ export function createGenerator(
     generator,
     tsconfig,
     tsconfigRaw,
+    tsconfigOverrides,
     cwd,
     oxc,
     languageContext,
@@ -50,6 +51,7 @@ export function createGenerator(
     | 'generator'
     | 'tsconfig'
     | 'tsconfigRaw'
+    | 'tsconfigOverrides'
     | 'cwd'
     | 'oxc'
     | 'languageContext'
@@ -87,6 +89,8 @@ export function createGenerator(
       runExternalCode: native.runExternalCode,
       cwd,
       tsconfig: tsconfig!,
+      tsconfigOverrides,
+      sourcemap,
       vfs: !!native.vfs,
       typecheck,
       languageContext,

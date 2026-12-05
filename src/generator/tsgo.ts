@@ -1,5 +1,6 @@
 import path from 'node:path'
 import process from 'node:process'
+import { isDeepStrictEqual } from 'node:util'
 import { createDebug } from 'obug'
 import { RE_DTS, RE_NODE_MODULES } from '../filename.ts'
 import {
@@ -9,9 +10,17 @@ import {
 } from '../tsgo.ts'
 import type { LanguageContext } from '../custom-language.ts'
 import type { Generator, GeneratorResult } from './index.ts'
+import type { TsconfigJson } from 'get-tsconfig'
 import type { SourceMapInput } from 'rolldown'
 import type * as TsgoApiModule from 'typescript-next/async'
-import type { API, Program, Snapshot } from 'typescript-next/async'
+import type {
+  API,
+  ParsedCommandLine,
+  Program,
+  Project,
+  ProjectId,
+  Snapshot,
+} from 'typescript-next/async'
 import type * as TsgoFsModule from 'typescript-next/fs'
 import type { Diagnostic } from 'typescript-next/proto'
 
@@ -28,6 +37,14 @@ export interface TsgoGeneratorOptions {
   runExternalCode?: boolean
   cwd: string
   tsconfig: string
+  /**
+   * The `tsconfigRaw` and `compilerOptions` options as given by the user. They
+   * are merged over the tsconfig file's own JSON, so they must not be merged
+   * with the loaded config beforehand.
+   */
+  tsconfigOverrides?: TsconfigJson
+  /** Sets `declarationMap`. Left to the tsconfig when omitted. */
+  sourcemap?: boolean
   vfs: boolean
   typecheck?: boolean
   languageContext: LanguageContext
@@ -45,6 +62,8 @@ export class TsgoGenerator implements Generator {
   private openedFiles = new Set<string>()
   private loadedSourceFiles = new Set<string>()
   private rootFileProjects = new Map<string, string>()
+  // Projects whose tsconfig has been checked for overrides.
+  private checkedProjects = new Set<ProjectId>()
   private emitQueue: Promise<void> = Promise.resolve()
   // A new snapshot creates new programs, so changed code is checked again.
   private programErrors = new WeakMap<Program, Promise<string>>()
@@ -57,6 +76,7 @@ export class TsgoGenerator implements Generator {
     this.pendingFiles.clear()
     this.openedFiles.clear()
     this.loadedSourceFiles.clear()
+    this.checkedProjects.clear()
     this.projectFiles = undefined
     this.emitQueue = Promise.resolve()
 
@@ -75,6 +95,8 @@ export class TsgoGenerator implements Generator {
       openProjects: [tsconfig],
     })
     this.indexProjectRoots()
+    // The overrides can change the references that are read below.
+    await this.overrideConfigs()
 
     // Referenced projects are not opened automatically. Their sources are
     // external-library files in this program and must be emitted by their owner.
@@ -100,6 +122,7 @@ export class TsgoGenerator implements Generator {
         await this.replaceSnapshot(
           await this.snapshot.update({ openProjects: configs }),
         )
+        await this.overrideConfigs()
       }
     }
 
@@ -125,16 +148,126 @@ export class TsgoGenerator implements Generator {
     }
   }
 
+  // A project always reads its options from its tsconfig, so overrides replace
+  // the tsconfig itself in the filesystem of the snapshot. Later filesystem
+  // layers are applied on top and keep these files.
+  private async overrideConfigs(): Promise<void> {
+    const { tsconfig, moduleUrl, compiler } = this.options
+    const requested = this.snapshot!.getConfiguredProject(tsconfig)
+    const entries: [fileName: string, content: string][] = []
+    await Promise.all(
+      this.snapshot!.getProjects().map(async (project) => {
+        if (!project.configFileName || this.checkedProjects.has(project.id)) {
+          return
+        }
+        this.checkedProjects.add(project.id)
+        const config = await this.overrideConfig(
+          project,
+          project.id === requested?.id,
+        )
+        if (!config) return
+        debug('overriding %s', project.configFileName)
+        entries.push([project.configFileName, JSON.stringify(config)])
+      }),
+    )
+    if (!entries.length) return
+
+    this.fsModule ??= loadTsgoFileSystem(moduleUrl, compiler)
+    await this.replaceSnapshot(
+      await this.snapshot!.update({
+        fileSystem: this.fsModule.createFileSystemLayer(entries),
+        // A changed tsconfig only marks its project dirty.
+        ensurePrograms: true,
+      }),
+    )
+  }
+
+  /**
+   * Returns the JSON to use in place of a project's tsconfig, or nothing when
+   * the overrides leave the project unchanged.
+   */
+  private async overrideConfig(
+    project: Project,
+    requested: boolean,
+  ): Promise<TsconfigJson | undefined> {
+    const { tsconfigOverrides, sourcemap } = this.options
+    // `tsconfigRaw` and `compilerOptions` only apply to the requested project,
+    // but every project has to emit declaration maps, as with `tsc --build`.
+    const { compilerOptions = {}, ...raw } =
+      (requested && tsconfigOverrides) || {}
+    if (
+      !Object.keys(raw).length &&
+      !Object.keys(compilerOptions).length &&
+      (!sourcemap || project.parsedCommandLine.options.declarationMap)
+    ) {
+      return
+    }
+
+    // The JSON of the file itself keeps `extends` and options such as
+    // `strict` as they are written, so the compiler resolves them after the
+    // overrides are merged. Turning `strict` off then also turns off the
+    // options it implies, which merging over a resolved config would keep.
+    const configFileName = project.configFileName!
+    const { config, error } = (await this.api!.readConfigFile(
+      configFileName,
+    )) as { config: TsconfigJson; error?: unknown }
+    if (error) return
+
+    const overridden: TsconfigJson = {
+      ...config,
+      ...raw,
+      compilerOptions: {
+        ...config.compilerOptions,
+        ...compilerOptions,
+        ...(sourcemap == null ? {} : { declarationMap: sourcemap }),
+      },
+    }
+    if (raw.extends) {
+      // The tsconfig takes precedence over these, as it does when `tsc` gets
+      // them through `tsconfigRaw`.
+      overridden.extends = [raw.extends, config.extends ?? []].flat()
+    }
+
+    const [before, after] = await Promise.all(
+      [config, overridden].map((json) =>
+        this.api!.parseJsonConfigFileContent(json, { configFileName }),
+      ),
+    )
+    const comparable = ({
+      options,
+      fileNames,
+      projectReferences,
+    }: ParsedCommandLine) => ({
+      // Disabling declaration maps alone is not worth an override: the maps
+      // the project emits are dropped later.
+      options: {
+        ...options,
+        declarationMap: !!sourcemap && !!options.declarationMap,
+      },
+      fileNames: new Set(fileNames),
+      projectReferences,
+    })
+    return isDeepStrictEqual(comparable(before), comparable(after))
+      ? undefined
+      : overridden
+  }
+
   private assertNoCheckDisabled(): void {
-    const configs = this.snapshot!.getProjects()
+    const { tsconfig, tsconfigOverrides } = this.options
+    const requested = this.snapshot!.getConfiguredProject(tsconfig)
+    const sources = this.snapshot!.getProjects()
       .filter(
         ({ configFileName, parsedCommandLine }) =>
           configFileName && parsedCommandLine.options.noCheck,
       )
-      .map(({ configFileName }) => configFileName)
-    if (configs.length) {
+      .map(({ id, configFileName }) =>
+        id === requested?.id && tsconfigOverrides?.compilerOptions?.noCheck
+          ? 'the `compilerOptions` option'
+          : configFileName,
+      )
+    if (sources.length) {
       throw new Error(
-        `The \`typecheck\` option conflicts with \`noCheck\` in ${configs.join(', ')}. Remove \`noCheck\` from the tsconfig or disable \`typecheck\`.`,
+        `The \`typecheck\` option conflicts with \`noCheck\` in ${sources.join(', ')}. Remove \`noCheck\` or disable \`typecheck\`.`,
       )
     }
   }
@@ -272,6 +405,8 @@ export class TsgoGenerator implements Generator {
       this.openedFiles.add(fileName)
     }
     await this.replaceSnapshot(nextSnapshot)
+    // Opening files can load the projects of other tsconfig files.
+    await this.overrideConfigs()
   }
 
   private checkProgram(program: Program): Promise<string> {

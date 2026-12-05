@@ -369,7 +369,7 @@ test('tsgo vfs infers from transformed dependencies in dtsOnly builds', async ()
   expect(snapshot).toContain('declare const bar: "transformed"')
 })
 
-test('emits package sources through referenced projects', async () => {
+async function linkProjectReferences(): Promise<string> {
   const fixture = path.resolve(dirname, 'fixtures/tsgo-project-references')
   await Promise.all(
     [
@@ -383,6 +383,11 @@ test('emits package sources through referenced projects', async () => {
       await symlink(path.join(fixture, target), link, 'junction')
     }),
   )
+  return fixture
+}
+
+test('emits package sources through referenced projects', async () => {
+  const fixture = await linkProjectReferences()
   const { snapshot } = await rolldownBuild(
     path.join(fixture, 'app/src/index.ts'),
     [
@@ -395,6 +400,61 @@ test('emits package sources through referenced projects', async () => {
   )
 
   expect(snapshot).toContain('readonly value: string')
+})
+
+test('overrides apply to the requested project and `sourcemap` to referenced projects', async () => {
+  const fixture = await linkProjectReferences()
+  generator = new TsgoGenerator({
+    moduleUrl,
+    cwd: fixture,
+    tsconfig: path.join(fixture, 'app/tsconfig.json'),
+    tsconfigOverrides: { compilerOptions: { stripInternal: true } },
+    sourcemap: true,
+    vfs: false,
+    languageContext: new LanguageContext([]),
+  })
+  await generator.init()
+
+  const app = await generator.emit('', path.join(fixture, 'app/src/index.ts'))
+  expect(app.code).toContain('readonly item: Item')
+  expect(app.code).not.toContain('internal')
+  expect(app.map).toBeDefined()
+
+  // `lib` is referenced by `app`, and `base` by `lib`. The last file is in
+  // the program of `base` only, and is not one of its root files.
+  for (const file of [
+    'lib/src/index.ts',
+    'base/src/index.ts',
+    'base/src/nested/detail.ts',
+  ]) {
+    const output = await generator.emit('', path.join(fixture, file))
+    expect(output.error).toBeUndefined()
+    expect(output.code).toContain('internal')
+    expect(output.map).toBeDefined()
+  }
+})
+
+test('opens the projects of overridden `references`', async () => {
+  const fixture = await linkProjectReferences()
+  const { Snapshot } = loadTsgoApi(moduleUrl)
+  const update = vi.spyOn(Snapshot.prototype, 'update')
+  generator = new TsgoGenerator({
+    moduleUrl,
+    cwd: fixture,
+    tsconfig: path.join(fixture, 'app/tsconfig.json'),
+    // The tsconfig references `lib`, which references `base`.
+    tsconfigOverrides: { references: [{ path: '../base' }] },
+    vfs: false,
+    languageContext: new LanguageContext([]),
+  })
+  await generator.init()
+
+  const opened = update.mock.calls.flatMap(([params]) =>
+    (params.openProjects ?? []).map((config) =>
+      path.relative(fixture, config as string),
+    ),
+  )
+  expect(opened).toEqual([path.normalize('base/tsconfig.json')])
 })
 
 test.each([false, true])(

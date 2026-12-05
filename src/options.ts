@@ -99,23 +99,24 @@ export interface Options extends DeprecatedOptions {
 
   /**
    * Raw `tsconfig.json` values merged over the loaded config.
-   * The plugin's current `tsgo` implementation does not apply these overrides
-   * to the TypeScript program.
+   *
+   * With `tsgo` or `tsrs`, they apply to the project of {@link tsconfig} but
+   * not to the projects it references. The deprecated TypeScript 7.0 backend
+   * does not apply them.
    */
   tsconfigRaw?: Omit<TsconfigJson, 'compilerOptions'>
 
   /**
    * Compiler options merged over those loaded from `tsconfig.json`.
-   * In the plugin's current `tsgo` and `tsrs` implementations, these affect plugin behavior
-   * but do not override the program's compiler options. Set those options in
-   * the config file instead.
+   *
+   * With `tsgo` or `tsrs`, they apply to the project of {@link tsconfig} but
+   * not to the projects it references. The deprecated TypeScript 7.0 backend
+   * does not apply them.
    */
   compilerOptions?: TsconfigJson.CompilerOptions
 
   /**
    * Emits declaration maps (`.d.ts.map`).
-   * With `tsgo` or `tsrs`, source mappings also require `compilerOptions.declarationMap`
-   * to be enabled in the on-disk config; `sourcemap: true` alone is insufficient.
    *
    * @default The value of `compilerOptions.declarationMap`.
    */
@@ -360,6 +361,11 @@ export type OptionsResolved = Overwrite<
     tsconfig?: string
     oxc: IsolatedDeclarationsOptions
     tsconfigRaw: TsconfigJson
+    /**
+     * The `tsconfigRaw` and `compilerOptions` options as given, before they
+     * are merged over the loaded config.
+     */
+    tsconfigOverrides?: TsconfigJson
     tsgo: TsgoOptions
     tsrs: TsrsOptions
     languageContext: LanguageContext
@@ -455,6 +461,10 @@ export function resolveOptions({
     )
   }
 
+  const tsconfigOverrides: TsconfigJson = {
+    ...overriddenTsconfigRaw,
+    compilerOptions,
+  }
   compilerOptions = {
     ...resolvedTsconfig?.compilerOptions,
     ...compilerOptions,
@@ -620,12 +630,6 @@ export function resolveOptions({
           ),
         )
       }
-
-      if (sourcemap && !resolvedTsconfig?.compilerOptions?.declarationMap) {
-        logger.warn(
-          `The \`${compiler}\` generator requires \`compilerOptions.declarationMap: true\` in your tsconfig file for source mappings. The plugin's \`sourcemap\` option does not override the tsconfig.`,
-        )
-      }
     }
   }
   oxc.stripInternal ??= !!compilerOptions.stripInternal
@@ -647,6 +651,7 @@ export function resolveOptions({
     dtsOnly,
     tsconfig,
     tsconfigRaw,
+    tsconfigOverrides,
     sourcemap,
     resolver,
     cjsDefault,
