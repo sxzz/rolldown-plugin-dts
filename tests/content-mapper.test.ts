@@ -11,7 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { rolldownBuild } from '@sxzz/test-utils'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
+import { dts, type Options } from '../src/index.ts'
 import { findSourceMapChunk } from './utils.ts'
 
 const fixture = path.resolve(import.meta.dirname, 'fixtures/content-mapper')
@@ -64,6 +64,46 @@ describe.each([
     expect(() =>
       dts({ ...options, [compiler]: { ...native, vfs: true } }),
     ).toThrow(`${compiler}.vfs`)
+  })
+
+  test('applies overrides to mapped sources', async () => {
+    const entry = path.join(root, 'Example.component')
+    await writeFile(
+      entry,
+      '/** @internal */\nexport const internal = 1\nexport const name: string = ""',
+    )
+    const build = (overrides: Options) =>
+      rolldownBuild(entry, [dts({ ...options, ...overrides })])
+
+    const disk = await build({})
+    expect(disk.snapshot).toContain('name: string')
+    expect(disk.snapshot).toContain('internal')
+
+    const overridden = await build({
+      compilerOptions: { stripInternal: true },
+    })
+    expect(overridden.snapshot).toContain('name: string')
+    expect(overridden.snapshot).not.toContain('internal')
+  })
+
+  test('`sourcemap` enables declaration maps for mapped sources', async () => {
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({
+        extends: './base.json',
+        compilerOptions: { declarationMap: false },
+        include: ['index.ts', '*.component'],
+      }),
+    )
+    const { chunks } = await rolldownBuild(
+      path.join(root, 'Example.component'),
+      [dts({ ...options, sourcemap: true })],
+      {},
+      { dir: path.join(root, 'dist') },
+    )
+    const map = findSourceMapChunk(chunks, 'Example.component.d.ts.map')
+    expect(map.sources).toEqual(['../Example.component'])
+    expect(map.mappings).not.toBe('')
   })
 
   test('reports a missing mapper package', async () => {

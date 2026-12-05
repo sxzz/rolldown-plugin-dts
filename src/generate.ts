@@ -39,6 +39,7 @@ export function createGeneratePlugin(
     | 'cwd'
     | 'tsconfig'
     | 'tsconfigRaw'
+    | 'tsconfigOverrides'
     | 'oxc'
     | 'dtsOnly'
     | 'languageContext'

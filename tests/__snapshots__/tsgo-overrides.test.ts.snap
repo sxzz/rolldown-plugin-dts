@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tsgo > applies \`compilerOptions\` over the tsconfig 1`] = `
+"// index.d.ts
+export declare function optional(value?: string): string;"
+`;
+
+exports[`tsrs > applies \`compilerOptions\` over the tsconfig 1`] = `
+"// index.d.ts
+export declare function optional(value?: string): string;"
+`;
