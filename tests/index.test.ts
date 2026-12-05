@@ -935,6 +935,18 @@ test('type-only export', async () => {
   expect(snapshot).toMatchSnapshot()
 })
 
+test('type-only export all of an external module through a local module', async () => {
+  const { snapshot } = await rolldownBuild(
+    path.resolve(dirname, 'fixtures/type-only-export-all-external/index.ts'),
+    [dts({ dtsOnly: true })],
+    { external: ['type-only-pkg', 'value-pkg'] },
+  )
+  expect(snapshot).toContain('export type * from "type-only-pkg";')
+  // also exported as a value through another local module
+  expect(snapshot).toContain('export * from "value-pkg";')
+  expect(snapshot).not.toContain('export type * from "value-pkg";')
+})
+
 test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(
