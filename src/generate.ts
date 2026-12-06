@@ -1,5 +1,6 @@
 import { access } from 'node:fs/promises'
 import path from 'node:path'
+import process from 'node:process'
 import { createDebug } from 'obug'
 import {
   filename_to_dts,
@@ -17,6 +18,7 @@ import type { OptionsResolved } from './options.ts'
 import type { Plugin, PluginContext, ResolvedId } from 'rolldown'
 
 const debug = createDebug('rolldown-plugin-dts:generate')
+const RE_RELATIVE_INPUT = path.sep === '\\' ? /^\.\.?[/\\]/ : /^\.\.?\//
 
 export const EMPTY_STUB = `export {}`
 
@@ -59,6 +61,7 @@ export function createGeneratePlugin(
         entryIgnores!.every((p) => !path.matchesGlob(file, p))
     : undefined
   const dtsMap: DtsMap = new Map<string, TsModule>()
+  const inputPaths = new Set<string>()
 
   /**
    * A map of input id to output file name
@@ -126,6 +129,13 @@ export function createGeneratePlugin(
 
       dtsOnlyEntries.clear()
       inputIds.clear()
+      inputPaths.clear()
+      const inputCwd = options.cwd ?? process.cwd()
+      for (const input of Object.values(options.input)) {
+        if (path.isAbsolute(input) || RE_RELATIVE_INPUT.test(input)) {
+          inputPaths.add(path.resolve(inputCwd, input))
+        }
+      }
       if (Array.isArray(options.input) && !dtsOnly) return
 
       const inputs: [name: string | undefined, id: string][] = Array.isArray(
@@ -222,7 +232,7 @@ export function createGeneratePlugin(
           // `entry` only filters Rolldown entries; it never adds files.
           const isEntry =
             isDtsOnlyEntry ||
-            (!!mod?.isEntry &&
+            ((mod?.isEntry || inputPaths.has(path.normalize(id))) &&
               (!entryMatcher || entryMatcher(path.relative(cwd, id))))
           dtsMap.set(dtsId, { code, id, isEntry, jsFile })
           declarationGenerator.addFile?.(code, id)
