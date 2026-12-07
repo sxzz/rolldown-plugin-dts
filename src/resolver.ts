@@ -12,6 +12,7 @@ import {
   RE_NODE_MODULES,
   RE_TS,
 } from './filename.ts'
+import type { DeclarationResolutions } from './fake-js/index.ts'
 import type { OptionsResolved } from './options.ts'
 import type { Plugin, ResolvedId } from 'rolldown'
 
@@ -25,6 +26,7 @@ export function createDtsResolvePlugin({
   sideEffects,
   languageContext,
   emitJs,
+  resolutions,
 }: Pick<
   OptionsResolved,
   | 'cwd'
@@ -34,7 +36,7 @@ export function createDtsResolvePlugin({
   | 'sideEffects'
   | 'languageContext'
   | 'emitJs'
->): Plugin {
+> & { resolutions?: DeclarationResolutions }): Plugin {
   function isSourceFile(id: string) {
     return (
       RE_TS.test(id) ||
@@ -63,6 +65,15 @@ export function createDtsResolvePlugin({
       async handler(id, importer, options) {
         if (!importer) return
 
+        const record = (resolvedId: string) => {
+          if (!resolutions) return
+          const sources =
+            resolutions.get(importer) ?? new Map<string, Set<string>>()
+          const ids = sources.get(id) ?? new Set<string>()
+          ids.add(resolvedId)
+          sources.set(id, ids)
+          resolutions.set(importer, sources)
+        }
         const external = {
           id,
           external: true,
@@ -79,6 +90,7 @@ export function createDtsResolvePlugin({
         )
         if (rolldownResolution?.external) {
           debug('Rolldown marked dts import as external:', id)
+          record(rolldownResolution.id)
           return rolldownResolution
         }
 
@@ -98,6 +110,7 @@ export function createDtsResolvePlugin({
         if (!dtsResolution) {
           if (RE_CSS.test(id)) {
             debug('Externalizing css import:', id)
+            record(id)
             return external
           }
 
@@ -105,6 +118,7 @@ export function createDtsResolvePlugin({
 
           const isFileImport = isFilePath(id)
           // Auto-export unresolvable packages
+          if (!isFileImport) record(id)
           return isFileImport ? null : external
         }
 

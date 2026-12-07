@@ -82,6 +82,9 @@ import type * as t from 'yuku'
 type RenderChunkMeta = Parameters<FunctionPluginHooks['renderChunk']>[3]
 
 const RE_SOURCE_MAPPING_URL = /\n?\/\/# sourceMappingURL=[^\n]*\n?$/
+const RE_IMPORT_SOURCE = /\b(?:import|export)\s*(?:["'/]|\{\s*[}/])/
+const RE_BARE_IMPORT = /\bimport\s*["']/
+const RE_ESM_DTS = /\.d\.m?ts$/
 
 export function createFakeJsPlugin({
   sourcemap,
@@ -782,6 +785,112 @@ function needsScopeMarker(body: t.ProgramStatement[]): boolean {
 
   // Inline exports alone do not prevent private declarations from being exported.
   return !hasModuleStatement || hasPrivateDeclaration
+}
+
+export type DeclarationResolutions = Map<string, Map<string, Set<string>>>
+
+export function createBareImportPlugin(
+  resolutions: DeclarationResolutions,
+): Plugin {
+  const outputs = new WeakMap<
+    NormalizedOutputOptions,
+    { keep: Set<string>; mixed?: boolean }
+  >()
+  return {
+    name: 'rolldown-plugin-dts:bare-imports',
+    buildStart() {
+      resolutions.clear()
+    },
+    renderStart(options) {
+      const { paths } = options
+      if (options.format !== 'es' || typeof paths === 'function') return
+      const prototype = paths == null ? null : Object.getPrototypeOf(paths)
+      if (prototype !== null && prototype !== Object.prototype) return
+      const names = Object.getOwnPropertyDescriptors(paths ?? {})
+      for (const entry of Object.values(names)) {
+        if (!entry.enumerable || typeof entry.value !== 'string') return
+      }
+      const keep = new Set<string>()
+      for (const importer of this.getModuleIds()) {
+        if (!RE_DTS.test(importer)) continue
+        const info = this.getModuleInfo(importer)
+        if (!info?.code || !RE_IMPORT_SOURCE.test(info.code)) continue
+        let file: SourceFile
+        try {
+          file = parse(info.code, { lang: 'ts', sourceType: 'module' })
+        } catch {
+          return
+        }
+        const resolved = new Set<string>()
+        for (const node of file.program.body) {
+          if (!('specifiers' in node) || !node.source || node.specifiers.length)
+            continue
+          const ids = resolutions.get(importer)?.get(node.source.value)
+          if (!ids?.size || node.attributes.length) return
+          for (const id of ids) resolved.add(id)
+        }
+        if (!resolved.size) continue
+        for (const id of info.importedIds) {
+          if (this.getModuleInfo(id)?.code != null) continue
+          const name = names[id]?.value ?? id
+          if (!resolved.has(id) || RE_DTS.test(name)) return
+          keep.add(name)
+        }
+      }
+      outputs.set(options, { keep })
+    },
+    async renderChunk(code, chunk, options, { chunks }) {
+      const state = outputs.get(options)
+      if (
+        !state ||
+        !RE_ESM_DTS.test(chunk.fileName) ||
+        !RE_BARE_IMPORT.test(code)
+      )
+        return
+      state.mixed ??= Object.values(chunks).some(
+        ({ fileName, moduleIds }) =>
+          !RE_DTS.test(fileName) &&
+          moduleIds.some(
+            (id) => !RE_DTS.test(id) && !RE_ROLLDOWN_RUNTIME.test(id),
+          ),
+      )
+      if (!state.mixed) return
+
+      const { body } = parse(code, { lang: 'ts', sourceType: 'module' }).program
+      const usedSources = new Set<string>()
+      for (const node of body) {
+        if (
+          ((is.ImportDeclaration(node) && node.specifiers.length > 0) ||
+            is.ExportNamedDeclaration(node) ||
+            is.ExportAllDeclaration(node)) &&
+          node.source
+        )
+          usedSources.add(node.source.value)
+      }
+      const drops = new Set<t.ProgramStatement>()
+      const names = new Set<string>()
+      for (const node of body) {
+        if (!is.ImportDeclaration(node)) continue
+        if (node.specifiers.length || node.attributes.length) continue
+        const { value } = node.source
+        if (state.keep.has(value)) continue
+        if (value.startsWith('.') || names.has(value)) return
+        if (!chunk.imports.includes(value)) continue
+        names.add(value)
+        // A bare import next to another statement for the same source can come from a banner or another plugin.
+        if (!usedSources.has(value)) drops.add(node)
+      }
+      if (!drops.size) return
+      const { RolldownMagicString } = await import('rolldown')
+      const edit = new RolldownMagicString(code)
+      for (const { start, end } of drops)
+        edit.remove(start, end + Number(code[end] === '\n'))
+      if (needsScopeMarker(body.filter((node) => !drops.has(node))))
+        edit.trimEnd().append(edit.isEmpty() ? 'export {};' : '\nexport {};')
+      const map = options.sourcemap && edit.generateMap({ hires: true })
+      return { code: edit.toString(), map: map ? map.toString() : null }
+    },
+  }
 }
 
 /**

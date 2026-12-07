@@ -1,6 +1,10 @@
 import { createDebug } from 'obug'
 import { createDtsOnlyPlugin } from './dts-only.ts'
-import { createFakeJsPlugin } from './fake-js/index.ts'
+import {
+  createBareImportPlugin,
+  createFakeJsPlugin,
+  type DeclarationResolutions,
+} from './fake-js/index.ts'
 import { createGeneratePlugin } from './generate.ts'
 import {
   resolveOptions,
@@ -18,11 +22,14 @@ export function dts(options: Options = {}): Plugin[] {
   const resolved = resolveOptions(options)
   debug('resolved dts options %o', resolved)
 
+  const resolutions: DeclarationResolutions | undefined =
+    !resolved.dtsOnly && !resolved.sideEffects ? new Map() : undefined
   return [
     resolved.dtsOnly && createDtsOnlyPlugin(resolved),
     createGeneratePlugin(resolved),
-    createDtsResolvePlugin(resolved),
+    createDtsResolvePlugin({ ...resolved, resolutions }),
     createFakeJsPlugin(resolved),
+    resolutions && createBareImportPlugin(resolutions),
   ].filter((plugin) => !!plugin)
 }
 
