@@ -24,7 +24,7 @@ catalog:
   '@volar/language-core': ^2.4.31
   '@volar/typescript': ^2.4.31
   '@vue/language-core': ^3.3.14
-  arktype: ^2.2.10
+  arktype: ^3.0.0
   bumpp: ^12.3.0
   eslint: ^10.16.0
   prettier: ^3.10.1
