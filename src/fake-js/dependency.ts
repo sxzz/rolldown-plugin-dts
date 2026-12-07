@@ -1,6 +1,7 @@
 import { b, walk } from 'yuku'
-import { is, isIdentifierName } from 'yuku/utils'
+import { is, isIdentifierName, isStrictReservedWord } from 'yuku/utils'
 import {
+  collectPatternIdentifiers,
   getIdentifierIndex,
   getIdFromTSEntityName,
   isReferenceId,
@@ -46,6 +47,47 @@ export function collectParams(node: t.Node): TypeParams {
     name,
     typeParams,
   }))
+}
+
+/**
+ * Member names of a namespace, including those of nested namespaces. Reported
+ * to the bundler as unresolved globals, so no top-level binding takes a name
+ * that a member would shadow.
+ */
+export function collectNamespaceMembers(node: t.Node): string[] {
+  const names: string[] = []
+  collect(node)
+  return names
+
+  function collect(node: t.Node) {
+    if (
+      node.type !== 'TSModuleDeclaration' ||
+      node.kind === 'global' ||
+      is.StringLiteral(node.id) ||
+      node.body?.type !== 'TSModuleBlock'
+    ) {
+      return
+    }
+
+    for (const stmt of node.body.body) {
+      const decl =
+        stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt
+      if (decl?.type === 'VariableDeclaration') {
+        for (const { id } of decl.declarations) {
+          for (const { name } of collectPatternIdentifiers(id)) add(name)
+        }
+      } else if (decl && 'id' in decl && decl.id?.type === 'Identifier') {
+        add(decl.id.name)
+      }
+      if (decl) collect(decl)
+    }
+  }
+
+  function add(name: string) {
+    // A reserved word cannot be referenced in module code, and the bundler never
+    // picks one for a top-level binding, so there is nothing to reserve.
+    if (!isStrictReservedWord(name, true)) names.push(name)
+  }
 }
 
 export async function collectDependencies(

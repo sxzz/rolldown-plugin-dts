@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { isDeepStrictEqual } from 'node:util'
@@ -10,8 +11,6 @@ import {
 import { createDebug } from 'obug'
 import { LanguageContext, type CustomLanguage } from './custom-language.ts'
 import { resolveTsgoPath } from './generator/tsgo-cli.ts'
-import { escapeRegExp } from './regexp.ts'
-import { requireTSApi } from './require.ts'
 import {
   createVueLanguage,
   createVueLanguageMetadata,
@@ -24,6 +23,8 @@ import {
   tryLoadTsgoApi,
   type NativeCompiler,
 } from './tsgo.ts'
+import { escapeRegExp } from './utils/regexp.ts'
+import { requireTSApi } from './utils/require.ts'
 import type { Generator } from './generator/index.ts'
 import type { IsolatedDeclarationsOptions } from 'rolldown/experimental'
 
@@ -57,10 +58,12 @@ export interface Options extends DeprecatedOptions {
   generator?: 'tsc' | 'oxc' | 'tsgo' | 'tsrs' | Generator
 
   /**
-   * Glob pattern(s) that select source files for declaration generation.
+   * Glob pattern(s) that filter which Rolldown entries emit declarations.
    *
-   * Patterns are relative to {@link cwd} and may be negated with `!`. Matching
-   * files are emitted even when they are not Rolldown entry points.
+   * Patterns are relative to {@link cwd} and may be negated with `!`. Only
+   * Rolldown entries are matched; other files never emit declarations.
+   *
+   * Cannot be combined with {@link dtsOnly}; set Rolldown's `input` instead.
    *
    * @example
    * ```ts
@@ -77,18 +80,13 @@ export interface Options extends DeprecatedOptions {
   cwd?: string
 
   /**
-   * Treats entry files as existing declarations instead of source files.
+   * Builds declarations only. Each entry resolves to its declaration, so the
+   * build emits no JavaScript. Entries may be source files or existing
+   * declaration files.
    *
    * @default false
    */
-  dtsInput?: boolean
-
-  /**
-   * Removes non-declaration chunks from the output.
-   *
-   * @default false
-   */
-  emitDtsOnly?: boolean
+  dtsOnly?: boolean
 
   /**
    * A `tsconfig.json` path, resolved relative to {@link cwd}.
@@ -162,6 +160,13 @@ export interface Options extends DeprecatedOptions {
    */
   emitJs?: boolean
 
+  /**
+   * Fails the build on type errors. Not supported by `oxc`.
+   *
+   * @default false
+   */
+  typecheck?: boolean
+
   /** Options for the built-in `tsc` generator. */
   tsc?: TscOptions
 
@@ -200,6 +205,12 @@ export interface Options extends DeprecatedOptions {
 }
 
 interface DeprecatedOptions {
+  /** @deprecated Use `dtsOnly` instead. */
+  dtsInput?: boolean
+
+  /** @deprecated Use `dtsOnly` instead. */
+  emitDtsOnly?: boolean
+
   /** @deprecated Use `tsc.build` instead. */
   build?: TscOptions['build']
 
@@ -362,8 +373,7 @@ export function resolveOptions({
   generator,
   entry,
   cwd = process.cwd(),
-  dtsInput = false,
-  emitDtsOnly = false,
+  dtsOnly = false,
   tsconfig,
   tsconfigRaw: overriddenTsconfigRaw = {},
   compilerOptions = {},
@@ -373,6 +383,7 @@ export function resolveOptions({
   sideEffects = false,
   logger = console,
   customLanguages,
+  typecheck = false,
   tsc,
 
   emitJs,
@@ -382,6 +393,21 @@ export function resolveOptions({
   tsrs,
   ...deprecated
 }: Options): OptionsResolved {
+  for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
+    const value = deprecated[key]
+    if (value === undefined) continue
+    logger.warn(`The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`)
+    if (value) dtsOnly = true
+  }
+
+  // A declaration-only build emits declarations for its inputs, which already
+  // select the files.
+  if (dtsOnly && entry !== undefined) {
+    throw new Error(
+      'The `entry` option cannot be combined with `dtsOnly` (or the deprecated `dtsInput` and `emitDtsOnly`). Set Rolldown `input` to the files to emit declarations for instead.',
+    )
+  }
+
   for (const key of [
     'build',
     'incremental',
@@ -418,6 +444,15 @@ export function resolveOptions({
     resolvedTsconfig = readTsconfig(tsconfig).config
   } else {
     tsconfig = undefined
+  }
+  if (tsconfig) {
+    // Rolldown module IDs are real paths, so resolve a symlinked directory for
+    // the compiler to match them. Keep the file name: a symlinked tsconfig
+    // still resolves `include` from where it is linked.
+    tsconfig = path.join(
+      realpathSync(path.dirname(tsconfig)),
+      path.basename(tsconfig),
+    )
   }
 
   compilerOptions = {
@@ -497,6 +532,12 @@ export function resolveOptions({
           ? 'tsgo'
           : 'tsc'
     }
+  }
+
+  if (typecheck && generator === 'oxc') {
+    throw new Error(
+      "The `typecheck` option is not supported by the `oxc` generator. Use `generator: 'tsc'` or `generator: 'tsgo'` instead.",
+    )
   }
 
   if (generator === 'tsc' && tscOptions.parallel && hasCustomLanguages) {
@@ -603,14 +644,14 @@ export function resolveOptions({
     generator,
     entry: resolvedEntry,
     cwd,
-    dtsInput,
-    emitDtsOnly,
+    dtsOnly,
     tsconfig,
     tsconfigRaw,
     sourcemap,
     resolver,
     cjsDefault,
     sideEffects,
+    typecheck,
 
     tsc: tscOptions,
     emitJs,

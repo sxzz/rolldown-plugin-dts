@@ -1,7 +1,11 @@
 import { b } from 'yuku'
 import { is } from 'yuku/utils'
 import { isRuntimeBindingVariableDeclaration } from './runtime-binding.ts'
-import { getIdFromTSEntityName, nameOf } from './utils.ts'
+import {
+  collectPatternIdentifiers,
+  getIdFromTSEntityName,
+  nameOf,
+} from './utils.ts'
 import type {
   ChunkExportPlan,
   DeclarationInfo,
@@ -29,8 +33,19 @@ export async function collectModuleExports(
     collectTypeOnlyLocals(node, info.typeOnlyLocals)
   }
 
-  for (const node of nodes) {
-    await collectExportInfo(context, node, id, info)
+  // Resolve every export source concurrently. Resolving a source module loads
+  // it, so a barrel file with many re-exports would otherwise load them one by
+  // one and delay generating their declarations.
+  const sources = await Promise.all(
+    nodes.map((node) =>
+      node.type === 'ExportNamedDeclaration' ||
+      (node.type === 'ExportAllDeclaration' && !node.exported)
+        ? resolveExportSource(context, node.source, id)
+        : undefined,
+    ),
+  )
+  for (const [i, node] of nodes.entries()) {
+    collectExportInfo(node, sources[i], info)
   }
 
   return info
@@ -54,7 +69,9 @@ function collectTypeOnlyLocals(
 
 function collectDeclarationNames(node: t.Node): string[] {
   if (node.type === 'VariableDeclaration') {
-    return node.declarations.flatMap((decl) => collectPatternNames(decl.id))
+    return node.declarations.flatMap((decl) =>
+      collectPatternIdentifiers(decl.id).map(({ name }) => name),
+    )
   }
 
   if ('id' in node && node.id) {
@@ -69,37 +86,6 @@ function collectDeclarationNames(node: t.Node): string[] {
   return []
 }
 
-function collectPatternNames(node: t.Node | null | undefined): string[] {
-  if (!node) return []
-
-  if (node.type === 'Identifier') {
-    return [node.name]
-  }
-
-  if (node.type === 'RestElement') {
-    return collectPatternNames(node.argument)
-  }
-
-  if (node.type === 'AssignmentPattern') {
-    return collectPatternNames(node.left)
-  }
-
-  if (node.type === 'ArrayPattern') {
-    return node.elements.flatMap((element) => collectPatternNames(element))
-  }
-
-  if (node.type === 'ObjectPattern') {
-    return node.properties.flatMap((property) => {
-      if (property.type === 'RestElement') {
-        return collectPatternNames(property.argument)
-      }
-      return collectPatternNames(property.value)
-    })
-  }
-
-  return []
-}
-
 function isTypeOnlyExport(
   node: t.ExportNamedDeclaration,
   specifier: t.ExportSpecifier,
@@ -107,12 +93,11 @@ function isTypeOnlyExport(
   return node.exportKind === 'type' || specifier.exportKind === 'type'
 }
 
-async function collectExportInfo(
-  context: TransformPluginContext,
+function collectExportInfo(
   node: t.ProgramStatement,
-  id: string,
+  source: string | undefined,
   info: ModuleExports,
-): Promise<void> {
+): void {
   if (node.type === 'ExportNamedDeclaration') {
     if (node.declaration) {
       for (const name of collectDeclarationNames(node.declaration)) {
@@ -121,7 +106,6 @@ async function collectExportInfo(
       return
     }
 
-    const source = await resolveExportSource(context, node.source, id)
     for (const specifier of node.specifiers) {
       const typeOnly = isTypeOnlyExport(node, specifier)
 
@@ -149,7 +133,7 @@ async function collectExportInfo(
   }
 
   info.exportAlls.push({
-    source: await resolveExportSource(context, node.source, id),
+    source,
     rawSource: node.source.value,
     typeOnly: node.exportKind === 'type',
   })
@@ -190,12 +174,13 @@ interface ChunkExports {
 export function planChunkExports(
   chunk: RenderedChunk,
   moduleExportsMap: Map<string, ModuleExports>,
+  exportsByModule: ResolvedModuleExports,
   nodes: t.ProgramStatement[],
   getDeclaration: (declarationId: number) => DeclarationInfo,
   cjsDefault: boolean,
 ): ChunkExportPlan {
   const { typeOnlyNames, typeOnlyExportAllSources, inlineNames } =
-    collectChunkExports(chunk, moduleExportsMap)
+    collectChunkExports(chunk, moduleExportsMap, exportsByModule)
   const { kinds, allowExportAssignment } = planInlineExports(
     nodes,
     inlineNames,
@@ -214,8 +199,8 @@ export function planChunkExports(
 function collectChunkExports(
   chunk: RenderedChunk,
   moduleExportsMap: Map<string, ModuleExports>,
+  exportsByModule: ResolvedModuleExports,
 ): ChunkExports {
-  const exportsByModule = resolveAllModuleExports(moduleExportsMap)
   const roots =
     chunk.facadeModuleId && moduleExportsMap.has(chunk.facadeModuleId)
       ? [chunk.facadeModuleId]
@@ -250,9 +235,19 @@ function collectChunkExports(
   return { typeOnlyNames, typeOnlyExportAllSources, inlineNames }
 }
 
-function resolveAllModuleExports(
+/** Module id to every name it exports, and whether that export is type only */
+export type ResolvedModuleExports = ReadonlyMap<
+  string,
+  ReadonlyMap<string, boolean>
+>
+
+/**
+ * Resolves the exports of every module through re-exports and `export *`.
+ * The result is shared by all chunks of a build and must not be mutated.
+ */
+export function resolveAllModuleExports(
   moduleExportsMap: Map<string, ModuleExports>,
-): Map<string, Map<string, boolean>> {
+): ResolvedModuleExports {
   const exportsByModule = new Map<string, Map<string, boolean>>()
 
   for (const [id, info] of moduleExportsMap) {

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { b, parse, print, walk, type SourceFile } from 'yuku'
 import { is } from 'yuku/utils'
 import {
@@ -10,11 +11,17 @@ import {
   resolveTemplateFn,
 } from '../filename.ts'
 import { EMPTY_STUB } from '../generate.ts'
-import { collectDependencies, collectParams } from './dependency.ts'
+import {
+  collectDependencies,
+  collectNamespaceMembers,
+  collectParams,
+} from './dependency.ts'
 import {
   collectModuleExports,
   inlineExportDeclaration,
   planChunkExports,
+  resolveAllModuleExports,
+  type ResolvedModuleExports,
 } from './exports.ts'
 import {
   patchImportExport,
@@ -27,15 +34,19 @@ import {
   runtimeBindingArrayExpression,
 } from './runtime-binding.ts'
 import {
+  collectPatternIdentifiers,
   collectReferenceDirectives,
+  findDefaultExportRef,
   getIdentifierIndex,
   getIdFromTSEntityName,
   inheritNodeComments,
   isCjsDtsInputSyntax,
   isHelperImport,
   isInfer,
+  isLineMapped,
   overwriteNode,
   pragmaComments,
+  runtimeToTSEntityName,
 } from './utils.ts'
 import type { OptionsResolved } from '../options.ts'
 import type {
@@ -45,6 +56,8 @@ import type {
   TypeParams,
 } from './types.ts'
 import type {
+  FunctionPluginHooks,
+  NormalizedOutputOptions,
   OutputBundle,
   OutputChunk,
   Plugin,
@@ -65,6 +78,11 @@ import type * as t from 'yuku'
 // output:
 // export declare function x$1(xx: X$1): void
 
+// Rolldown does not export the type of this argument.
+type RenderChunkMeta = Parameters<FunctionPluginHooks['renderChunk']>[3]
+
+const RE_SOURCE_MAPPING_URL = /\n?\/\/# sourceMappingURL=[^\n]*\n?$/
+
 export function createFakeJsPlugin({
   sourcemap,
   cjsDefault,
@@ -72,17 +90,28 @@ export function createFakeJsPlugin({
 }: Pick<OptionsResolved, 'sourcemap' | 'cjsDefault' | 'sideEffects'>): Plugin {
   let declarationIdx = 0
   const declarationMap = new Map<number /* declaration id */, DeclarationInfo>()
-  const moduleDeclarationsMap = new Map<
-    string /* filename */,
-    number[] /* declaration ids */
-  >()
   const commentsMap = new Map<string /* filename */, t.Comment[]>()
   const fileCommentsMap = new Map<string /* filename */, t.Comment[]>()
   const moduleExportsMap = new Map<string /* filename */, ModuleExports>()
+  // Resolving the re-export graph walks every module, so it is computed once
+  // and shared by all chunks instead of once per chunk, which is quadratic
+  // with one chunk per module (e.g. `preserveModules`).
+  let resolvedModuleExports: ResolvedModuleExports | undefined
   const warnedCjsDtsInputs = new Set<string>()
 
   return {
     name: 'rolldown-plugin-dts:fake-js',
+
+    buildStart() {
+      // The plugin instance lives across watch rebuilds, which transform every
+      // module again, so the previous build's state is never used again.
+      // Rolldown's dev engine reuses cached transforms and is not supported.
+      declarationMap.clear()
+      moduleExportsMap.clear()
+      resolvedModuleExports = undefined
+      commentsMap.clear()
+      fileCommentsMap.clear()
+    },
 
     outputOptions(options) {
       if (options.format === 'cjs' || options.format === 'commonjs') {
@@ -132,6 +161,21 @@ export function createFakeJsPlugin({
 
     generateBundle(options, bundle) {
       for (const chunk of Object.values(bundle)) {
+        // `sourcemap` is an output-wide option, so the JS sourcemap setting
+        // also applies to dts chunks. When declaration maps are disabled,
+        // drop the map and its `sourceMappingURL` comment from dts chunks so
+        // they don't reference a file that is never emitted.
+        if (
+          !sourcemap &&
+          chunk.type === 'chunk' &&
+          RE_DTS.test(chunk.fileName)
+        ) {
+          chunk.code = chunk.code.replace(RE_SOURCE_MAPPING_URL, '')
+          chunk.map = null
+          chunk.sourcemapFileName = null
+          continue
+        }
+
         if (!RE_DTS_MAP.test(chunk.fileName)) continue
 
         if (sourcemap) {
@@ -169,13 +213,9 @@ export function createFakeJsPlugin({
       )
     }
 
-    // A watch rebuild transforms changed modules again, so drop what the
-    // previous transform stored. Unchanged modules may keep their cached
-    // output with incremental builds, so their state must stay.
-    clearModuleState(id)
-
     const { program } = file
     moduleExportsMap.set(id, await collectModuleExports(this, program.body, id))
+    resolvedModuleExports = undefined
     const identifierMap: Record<string, number> = Object.create(null)
 
     if (!warnedCjsDtsInputs.has(id) && program.body.some(isCjsDtsInputSyntax)) {
@@ -196,6 +236,22 @@ export function createFakeJsPlugin({
 
     const appendStmts: t.ProgramStatement[] = []
     const namespaceStmts: NamespaceMap = new Map()
+
+    // Generators map different statements of `export default <expr>`: tsc and
+    // tsgo only map `export default _default`, oxc only maps the declaration.
+    // The former is dropped below, so a binding on a line without mappings
+    // takes the position of its default export reference.
+    const defaultExportRef = sourcemap
+      ? findDefaultExportRef(program.body)
+      : undefined
+    const inputMappings = defaultExportRef
+      ? this.getCombinedSourcemap().mappings
+      : ''
+    const getBindingRange = (binding: t.Identifier) =>
+      binding.name === defaultExportRef?.name &&
+      !isLineMapped(inputMappings, code, binding.start)
+        ? { start: defaultExportRef.start, end: defaultExportRef.end }
+        : undefined
 
     for (const [i, stmt] of program.body.entries()) {
       const setStmt = (stmt: t.ProgramStatement) => (program.body[i] = stmt)
@@ -255,8 +311,12 @@ export function createFakeJsPlugin({
 
       const bindings: t.Identifier[] = []
       if (decl.type === 'VariableDeclaration') {
+        // a binding pattern, e.g. `declare const [a, b]: [A, B]` emitted by
+        // TypeScript 7.1, binds each of its identifiers
         bindings.push(
-          ...decl.declarations.map((decl) => decl.id as t.Identifier),
+          ...decl.declarations.flatMap((decl) =>
+            collectPatternIdentifiers(decl.id),
+          ),
         )
       } else if ('id' in decl && decl.id) {
         let binding: t.Node = decl.id
@@ -299,7 +359,7 @@ export function createFakeJsPlugin({
         decl.comments = stmt.comments
       }
 
-      const declarationId = registerDeclaration(id, {
+      const declarationId = registerDeclaration({
         decl,
         deps,
         bindings,
@@ -317,21 +377,42 @@ export function createFakeJsPlugin({
         value: declarationId,
         raw: String(declarationId),
       }) as t.NumericLiteral
-      const depsBody: t.ArrayExpression = b.ArrayExpression({ elements: deps })
+      const depsBody: t.ArrayExpression = b.ArrayExpression({
+        elements: deps,
+      })
       const depsNode: t.ArrowFunctionExpression = b.ArrowFunctionExpression({
         params: params.map(({ name }) => b.Identifier({ name })),
         body: depsBody,
         expression: true,
       })
+      const memberNames = collectNamespaceMembers(decl)
       const childrenNode: t.ArrayExpression = b.ArrayExpression({
-        elements: children.map((node) =>
-          b.Literal({
-            value: '',
-            raw: '""',
-            start: node.start,
-            end: node.end,
-          }),
-        ),
+        elements: [
+          ...children.map((node) =>
+            b.Literal({
+              value: '',
+              raw: '""',
+              start: node.start,
+              end: node.end,
+            }),
+          ),
+          // Namespace member names are reported as unresolved globals. They go
+          // in a function of their own: reading a global directly would count
+          // as a side effect, and in the deps function a type parameter of the
+          // same name would capture them. Only the first `children.length`
+          // elements are mapped back.
+          ...(memberNames.length
+            ? [
+                b.ArrowFunctionExpression({
+                  params: [],
+                  body: b.ArrayExpression({
+                    elements: memberNames.map((name) => b.Identifier({ name })),
+                  }),
+                  expression: true,
+                }),
+              ]
+            : []),
+        ],
       })
       const sideEffectNode: t.CallExpression | false =
         sideEffect &&
@@ -361,6 +442,7 @@ export function createFakeJsPlugin({
             id: b.ArrayPattern({
               elements: bindings.map((binding) => ({
                 ...binding,
+                ...getBindingRange(binding),
                 typeAnnotation: null,
               })),
             }),
@@ -414,7 +496,12 @@ export function createFakeJsPlugin({
     }
   }
 
-  function renderChunk(code: string, chunk: RenderedChunk) {
+  function renderChunk(
+    code: string,
+    chunk: RenderedChunk,
+    _outputOptions: NormalizedOutputOptions,
+    meta: RenderChunkMeta,
+  ) {
     if (!RE_DTS.test(chunk.fileName)) {
       return
     }
@@ -438,9 +525,11 @@ export function createFakeJsPlugin({
     program.body = patchTsNamespace(program.body)
     program.body = patchReExport(program.body)
 
+    resolvedModuleExports ??= resolveAllModuleExports(moduleExportsMap)
     const exportPlan = planChunkExports(
       chunk,
       moduleExportsMap,
+      resolvedModuleExports,
       program.body,
       getDeclaration,
       cjsDefault,
@@ -450,6 +539,7 @@ export function createFakeJsPlugin({
       node: t.ProgramStatement,
     ): t.ProgramStatement | null | false {
       if (isHelperImport(node)) return null
+      if (isRuntimeChunkImport(node, chunk, meta)) return null
       if (node.type === 'ExpressionStatement') return null
 
       const newNode = patchImportExport(node, exportPlan, cjsDefault)
@@ -494,13 +584,9 @@ export function createFakeJsPlugin({
       }
 
       if (sourcemap) {
-        for (const [i, child] of (
-          children.elements as t.StringLiteral[]
-        ).entries()) {
-          Object.assign(declaration.children[i], {
-            start: child.start,
-            end: child.end,
-          })
+        for (const [i, declChild] of declaration.children.entries()) {
+          const child = children.elements[i] as t.StringLiteral
+          Object.assign(declChild, { start: child.start, end: child.end })
         }
       }
 
@@ -534,6 +620,18 @@ export function createFakeJsPlugin({
           Object.assign(originalDep, transformedDep)
         }
       }
+
+      walk(declaration.decl, {
+        TSTypeReference(node) {
+          runtimeToTSEntityName(node.typeName)
+        },
+        TSTypeQuery(node) {
+          runtimeToTSEntityName(node.exprName)
+        },
+        TSQualifiedName(node) {
+          runtimeToTSEntityName(node.left)
+        },
+      })
 
       const kind = exportPlan.inlineKinds.get(declarationId!)
       const rendered = kind
@@ -577,6 +675,13 @@ export function createFakeJsPlugin({
     }
 
     program.body = body
+
+    // With `treeshake: false`, Rolldown includes its whole runtime. Inlined
+    // into this chunk, its code is dropped above, but its `createRequire`
+    // import would remain.
+    if (chunk.moduleIds.some((id) => RE_ROLLDOWN_RUNTIME.test(id))) {
+      program.body = removeRuntimeImports(program.body)
+    }
 
     if (program.body.length === 0) {
       return { code: EMPTY_STUB, map: null }
@@ -632,25 +737,10 @@ export function createFakeJsPlugin({
     }
   }
 
-  function registerDeclaration(id: string, info: DeclarationInfo) {
+  function registerDeclaration(info: DeclarationInfo) {
     const declarationId = declarationIdx++
     declarationMap.set(declarationId, info)
-
-    let ids = moduleDeclarationsMap.get(id)
-    if (!ids) moduleDeclarationsMap.set(id, (ids = []))
-    ids.push(declarationId)
-
     return declarationId
-  }
-
-  function clearModuleState(id: string) {
-    for (const declarationId of moduleDeclarationsMap.get(id) || []) {
-      declarationMap.delete(declarationId)
-    }
-    moduleDeclarationsMap.delete(id)
-    moduleExportsMap.delete(id)
-    commentsMap.delete(id)
-    fileCommentsMap.delete(id)
   }
 
   function getDeclaration(declarationId: number) {
@@ -692,6 +782,65 @@ function needsScopeMarker(body: t.ProgramStatement[]): boolean {
 
   // Inline exports alone do not prevent private declarations from being exported.
   return !hasModuleStatement || hasPrivateDeclaration
+}
+
+/**
+ * Declarations never need the Rolldown runtime, and a runtime chunk imported
+ * only by declaration chunks is removed in `generateBundle`. Its helpers may
+ * still be imported by name, e.g. `__name` with `keepNames`.
+ */
+function isRuntimeChunkImport(
+  node: t.ProgramStatement,
+  chunk: RenderedChunk,
+  meta: RenderChunkMeta,
+): boolean {
+  if (node.type !== 'ImportDeclaration') return false
+  const fileName = path.posix.join(
+    path.posix.dirname(chunk.fileName),
+    node.source.value,
+  )
+  const imported = meta.chunks[fileName]
+  return (
+    !!imported &&
+    imported.moduleIds.length === 1 &&
+    RE_ROLLDOWN_RUNTIME.test(imported.moduleIds[0])
+  )
+}
+
+function removeRuntimeImports(
+  body: t.ProgramStatement[],
+): t.ProgramStatement[] {
+  const isRuntimeSpecifier = (spec: t.ImportDeclarationSpecifier) =>
+    spec.type === 'ImportSpecifier' &&
+    spec.imported.type === 'Identifier' &&
+    spec.imported.name === 'createRequire'
+  const runtimeImports = body.filter(
+    (node): node is t.ImportDeclaration =>
+      node.type === 'ImportDeclaration' &&
+      node.source.value === 'node:module' &&
+      node.specifiers.some(isRuntimeSpecifier),
+  )
+  if (!runtimeImports.length) return body
+
+  // Declarations may import `createRequire` themselves.
+  const referenced = new Set<string>()
+  for (const node of body) {
+    if (runtimeImports.includes(node as t.ImportDeclaration)) continue
+    walk(node, {
+      enter(child) {
+        if (child.type === 'Identifier') referenced.add(child.name)
+      },
+    })
+  }
+
+  return body.filter((node) => {
+    if (!runtimeImports.includes(node as t.ImportDeclaration)) return true
+    const decl = node as t.ImportDeclaration
+    decl.specifiers = decl.specifiers.filter(
+      (spec) => !isRuntimeSpecifier(spec) || referenced.has(spec.local.name),
+    )
+    return decl.specifiers.length > 0
+  })
 }
 
 function removeDtsOnlyRuntimeChunks(bundle: OutputBundle): void {

@@ -1,58 +1,13 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
+import { normalizePath, rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { findSourceMapChunk } from './utils.ts'
-
-const { dirname } = import.meta
-
-function slash(path: string) {
-  return path.replaceAll('\\', '/')
-}
+import { dts } from '../../src/index.ts'
+import { findSourceMapChunk, fixture } from '../utils.ts'
 
 describe('tsc', () => {
-  test('typescript compiler', async () => {
-    const root = path.resolve(dirname, 'fixtures/tsc')
-    const { snapshot } = await rolldownBuild(
-      [path.resolve(root, 'entry1.ts'), path.resolve(root, 'entry2.ts')],
-      [
-        dts({
-          emitDtsOnly: true,
-          compilerOptions: {
-            skipLibCheck: true,
-            isolatedDeclarations: false,
-          },
-          generator: 'tsc',
-        }),
-      ],
-    )
-    expect(snapshot.replaceAll(/\/\/#region.*/g, '')).toMatchSnapshot()
-  })
-
-  test('parallel', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/basic.ts'),
-      [dts({ generator: 'tsc', tsc: { parallel: true } })],
-    )
-    expect(snapshot).toContain('export declare const foo: number;')
-  })
-
-  test('multi declarations', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/multi-decls/index.ts'),
-      [
-        dts({
-          emitDtsOnly: true,
-          compilerOptions: { isolatedDeclarations: false },
-        }),
-      ],
-    )
-    expect(snapshot).toMatchSnapshot()
-  })
-
   test('references', async () => {
-    const root = path.resolve(dirname, 'fixtures/refs')
+    const root = fixture('refs')
 
     const { snapshot } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
@@ -69,7 +24,7 @@ describe('tsc', () => {
   })
 
   test('compiler project sourcemap (build: false)', async () => {
-    const root = path.resolve(dirname, 'fixtures/deep-source-map')
+    const root = fixture('deep-source-map')
     const { snapshot, chunks } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
       [
@@ -93,7 +48,7 @@ describe('tsc', () => {
   })
 
   test('compiler project sourcemap (build: true)', async () => {
-    const root = path.resolve(dirname, 'fixtures/deep-source-map')
+    const root = fixture('deep-source-map')
     const { snapshot, chunks } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
       [
@@ -117,7 +72,7 @@ describe('tsc', () => {
   })
 
   test('composite projects sourcemap #80', async () => {
-    const root = path.resolve(dirname, 'fixtures/composite-refs-sourcemap')
+    const root = fixture('composite-refs-sourcemap')
 
     const { chunks } = await rolldownBuild(
       [path.resolve(root, 'src/react/index.ts')],
@@ -126,7 +81,7 @@ describe('tsc', () => {
           tsconfig: path.resolve(root, 'tsconfig.react.json'),
           tsc: { build: true },
           sourcemap: true,
-          emitDtsOnly: true,
+          dtsOnly: true,
         }),
       ],
       {},
@@ -141,7 +96,7 @@ describe('tsc', () => {
   })
 
   test('build sourcemap sources point to .ts not .d.ts #255', async () => {
-    const root = path.resolve(dirname, 'fixtures/build-sourcemap-refs')
+    const root = fixture('build-sourcemap-refs')
 
     const { chunks } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
@@ -150,7 +105,7 @@ describe('tsc', () => {
           tsconfig: path.resolve(root, 'tsconfig.json'),
           tsc: { build: true },
           sourcemap: true,
-          emitDtsOnly: true,
+          dtsOnly: true,
         }),
       ],
       {},
@@ -163,7 +118,7 @@ describe('tsc', () => {
   })
 
   test('composite references no incremental', async () => {
-    const root = path.resolve(dirname, 'fixtures/composite-refs-no-incremental')
+    const root = fixture('composite-refs-no-incremental')
 
     // The outDir in tsconfig files.
     const tempDir = path.resolve(root, 'temp')
@@ -196,7 +151,7 @@ describe('tsc', () => {
   })
 
   test('composite references incremental', async () => {
-    const root = path.resolve(dirname, 'fixtures/composite-refs-incremental')
+    const root = fixture('composite-refs-incremental')
 
     // The outDir in tsconfig files.
     const tempDir = path.resolve(root, 'temp')
@@ -225,101 +180,12 @@ describe('tsc', () => {
         cwd: tempDir,
       }),
     )
-    expect(tsBuildInfoFiles.map(slash).toSorted()).toMatchInlineSnapshot(`
+    expect(tsBuildInfoFiles.map(normalizePath).toSorted())
+      .toMatchInlineSnapshot(`
       [
         "dir1/tsconfig.1.tsbuildinfo",
         "dir2/tsconfig.2.tsbuildinfo",
       ]
     `)
-  })
-
-  test('jsdoc', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/jsdoc.ts'),
-      [dts({ generator: 'tsc' })],
-      { external: ['rolldown'] },
-    )
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('jsdoc members', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/jsdoc-members.ts'),
-      [dts({ generator: 'tsc' })],
-    )
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test.fails('jsdoc in js', async () => {
-    const root = path.resolve(dirname, 'fixtures/jsdoc-js')
-    const { snapshot } = await rolldownBuild(path.resolve(root, 'main.js'), [
-      dts({
-        tsconfig: path.resolve(root, 'tsconfig.json'),
-        emitDtsOnly: true,
-      }),
-    ])
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('arktype', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/arktype.ts'),
-      [
-        dts({
-          compilerOptions: {
-            isolatedDeclarations: false,
-          },
-          emitDtsOnly: true,
-        }),
-      ],
-      { external: [/^arktype/] },
-    )
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('import JSON', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/import-json/index.ts'),
-      [
-        dts({
-          compilerOptions: {
-            isolatedDeclarations: false,
-          },
-          emitDtsOnly: true,
-        }),
-      ],
-    )
-
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('rename infer', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/infer-renaming.ts'),
-      [
-        dts({
-          compilerOptions: {
-            isolatedDeclarations: false,
-          },
-          emitDtsOnly: true,
-        }),
-      ],
-      { external: ['zod'] },
-    )
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('accessor in type literal', async () => {
-    const { snapshot } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/accessor-in-type-literal.ts'),
-      [
-        dts({
-          generator: 'tsc',
-          emitDtsOnly: true,
-          compilerOptions: { isolatedDeclarations: false },
-        }),
-      ],
-    )
-    expect(snapshot).toMatchSnapshot()
   })
 })

@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { isLegacyTsgo } from '../tsgo.ts'
 import { OxcGenerator } from './oxc.ts'
 import { TscGenerator } from './tsc.ts'
@@ -45,6 +44,7 @@ export function createGenerator(
     tsgo,
     tsrs,
     sourcemap,
+    typecheck,
   }: Pick<
     OptionsResolved,
     | 'generator'
@@ -57,6 +57,7 @@ export function createGenerator(
     | 'tsgo'
     | 'tsrs'
     | 'sourcemap'
+    | 'typecheck'
   >,
   getEntries: () => string[] | undefined,
   loadSource?: (fileName: string) => Promise<void>,
@@ -70,9 +71,9 @@ export function createGenerator(
   if (generator === 'tsgo' && isLegacyTsgo(tsgo.moduleUrl)) {
     return new TsgoCliGenerator({
       tsgoPath: tsgo.path!,
-      rootDir: path.dirname(tsconfig!),
       tsconfig: tsconfig!,
       sourcemap,
+      typecheck,
       languageContext,
     })
   }
@@ -87,6 +88,7 @@ export function createGenerator(
       cwd,
       tsconfig: tsconfig!,
       vfs: !!native.vfs,
+      typecheck,
       languageContext,
       loadSource,
     })
@@ -99,6 +101,7 @@ export function createGenerator(
     incremental: tsc.incremental,
     cwd,
     sourcemap,
+    typecheck,
     languageContext,
     vue: tsc.vue,
     parallel: tsc.parallel,

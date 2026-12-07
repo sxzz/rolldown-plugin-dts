@@ -1,10 +1,21 @@
-import { mkdir, readFile, rm, symlink } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
+import module, { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import url, { fileURLToPath } from 'node:url'
 import { rolldownBuild } from '@sxzz/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
 import { LanguageContext } from '../src/custom-language.ts'
+import { TsgoCliGenerator } from '../src/generator/tsgo-cli.ts'
 import { TsgoGenerator } from '../src/generator/tsgo.ts'
 import { dts } from '../src/index.ts'
 import { loadTsgoApi, loadTsgoFileSystem } from '../src/tsgo.ts'
@@ -25,6 +36,19 @@ afterEach(async () => {
   generator = undefined
   vi.restoreAllMocks()
 })
+
+// typescript-next's getExePath takes the Node modules as an argument
+function getTsgoPath(): string {
+  const getExePath: any = require(
+    path.join(path.dirname(fileURLToPath(moduleUrl)), 'getExePath.js'),
+  )
+  return (typeof getExePath === 'function' ? getExePath : getExePath.default)({
+    fs,
+    module,
+    path,
+    url,
+  })
+}
 
 function createGenerator(vfs = true): TsgoGenerator {
   return new TsgoGenerator({
@@ -57,6 +81,45 @@ test.each([
       languageContext: new LanguageContext([]),
     }).init(),
   ).rejects.toThrow(message)
+})
+
+test('loads the API from an aliased moduleUrl next to another typescript', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'rolldown-plugin-dts-'))
+  try {
+    const writePackage = async (
+      name: string,
+      files: Record<string, string>,
+    ) => {
+      for (const [file, content] of Object.entries(files)) {
+        const filePath = path.join(dir, 'node_modules', name, file)
+        await mkdir(path.dirname(filePath), { recursive: true })
+        await writeFile(filePath, content)
+      }
+    }
+    await writePackage('typescript', {
+      'package.json': JSON.stringify({ name: 'typescript', version: '5.9.3' }),
+      'async.js': 'module.exports = { Program: class {} }',
+    })
+    await writePackage('typescript-next', {
+      'package.json': JSON.stringify({
+        name: 'typescript',
+        version: '7.1.0',
+        exports: { '.': './lib/version.cjs', './async': './async.js' },
+      }),
+      'lib/version.cjs': '',
+      'async.js':
+        'module.exports = { Program: class { getDeclarationEmit() {} } }',
+    })
+
+    const aliasedModuleUrl = url.pathToFileURL(
+      path.join(dir, 'node_modules/typescript-next/lib/version.cjs'),
+    ).href
+    expect(
+      loadTsgoApi(aliasedModuleUrl).Program.prototype.getDeclarationEmit,
+    ).toBeTypeOf('function')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('concurrent disk emits share configured project membership until the next build', async () => {
@@ -222,12 +285,7 @@ test('vfs resolves new files in virtual directories and retains them across upda
 })
 
 test('tsgo with custom path', async () => {
-  const getExePath: any = require(
-    path.join(path.dirname(fileURLToPath(moduleUrl)), 'getExePath.js'),
-  )
-  const tsserverPath = (
-    typeof getExePath === 'function' ? getExePath : getExePath.default
-  )()
+  const tsserverPath = getTsgoPath()
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/basic.ts'),
     [
@@ -264,7 +322,7 @@ test('tsgo vfs uses transformed source code', async () => {
       generator: 'tsgo',
       tsgo: { moduleUrl },
       tsconfig: basicTsconfig,
-      emitDtsOnly: true,
+      dtsOnly: true,
     }),
   ])
   const virtual = await rolldownBuild(input, [
@@ -272,7 +330,7 @@ test('tsgo vfs uses transformed source code', async () => {
     dts({
       generator: 'tsgo',
       tsconfig: basicTsconfig,
-      emitDtsOnly: true,
+      dtsOnly: true,
       tsgo: { moduleUrl, vfs: true },
     }),
   ])
@@ -280,6 +338,35 @@ test('tsgo vfs uses transformed source code', async () => {
   expect(disk.snapshot).toContain('foo: number')
   expect(disk.snapshot).not.toContain("foo: 'transformed'")
   expect(virtual.snapshot).toContain("foo: 'transformed'")
+})
+
+test('tsgo vfs infers from transformed dependencies in dtsOnly builds', async () => {
+  const fixture = path.resolve(dirname, 'fixtures/tsgo-vfs-dependency')
+  const dep = path.join(fixture, 'dep.ts')
+  const { snapshot } = await rolldownBuild(path.join(fixture, 'main.ts'), [
+    {
+      name: 'transform-dependency',
+      transform: {
+        order: 'pre',
+        handler(code, id) {
+          if (id !== dep) return
+          return code.replace(
+            'foo: number = 1',
+            "foo: 'transformed' = 'transformed'",
+          )
+        },
+      },
+    },
+    dts({
+      generator: 'tsgo',
+      tsconfig: path.join(fixture, 'tsconfig.json'),
+      dtsOnly: true,
+      tsgo: { moduleUrl, vfs: true },
+    }),
+  ])
+  // `main.d.ts` does not import `dep`, so only preloading the transformed
+  // dependency gets this type right.
+  expect(snapshot).toContain('declare const bar: "transformed"')
 })
 
 test('emits package sources through referenced projects', async () => {
@@ -342,3 +429,61 @@ test.each([false, true])(
     expect(declaration!.code).not.toContain('valueB: number')
   },
 )
+
+test('tsgo CLI does not emit next to sources outside the tsconfig directory', async () => {
+  const fixture = path.resolve(dirname, 'fixtures/tsgo-outside-root')
+  const source = path.join(fixture, 'shared/greet.ts')
+  const strayDts = path.join(fixture, 'shared/greet.d.ts')
+  const cli = new TsgoCliGenerator({
+    tsgoPath: getTsgoPath(),
+    tsconfig: path.join(fixture, 'pkg/tsconfig.json'),
+    languageContext: new LanguageContext([]),
+  })
+
+  await rm(strayDts, { force: true })
+  try {
+    await cli.init()
+    const result = await cli.emit('', source)
+    expect(result.code).toContain('interface Greeting')
+    expect(fs.existsSync(strayDts)).toBe(false)
+  } finally {
+    await cli.dispose()
+    await rm(strayDts, { force: true })
+  }
+})
+
+test('tsgo CLI fails on type errors with `typecheck`', async () => {
+  const fixture = path.resolve(dirname, 'fixtures/typecheck')
+  const options = {
+    tsgoPath: getTsgoPath(),
+    tsconfig: path.join(fixture, 'tsconfig.json'),
+    languageContext: new LanguageContext([]),
+  }
+
+  const unchecked = new TsgoCliGenerator(options)
+  try {
+    await unchecked.init()
+    const result = await unchecked.emit('', path.join(fixture, 'error.ts'))
+    expect(result.code).toContain('declare const value: number')
+  } finally {
+    await unchecked.dispose()
+  }
+
+  // Point the OS temp dir at a fresh directory, so temp directories created by
+  // tests running in parallel cannot be mistaken for a leak.
+  const tempDir = await mkdtemp(path.join(tmpdir(), 'tsgo-cli-cleanup-'))
+  vi.stubEnv('TMPDIR', tempDir)
+  vi.stubEnv('TEMP', tempDir)
+  vi.stubEnv('TMP', tempDir)
+  const checked = new TsgoCliGenerator({ ...options, typecheck: true })
+  try {
+    await expect(checked.init()).rejects.toThrow(
+      /tsgo process exited.*error\.ts.*TS2322/s,
+    )
+    expect(await readdir(tempDir)).toEqual([])
+  } finally {
+    await checked.dispose()
+    vi.unstubAllEnvs()
+    await rm(tempDir, { recursive: true, force: true })
+  }
+})

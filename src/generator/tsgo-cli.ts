@@ -6,7 +6,7 @@ import path from 'node:path'
 import { styleText } from 'node:util'
 import { createDebug } from 'obug'
 import { filename_to_dts } from '../filename.ts'
-import { require, tryResolve } from '../require.ts'
+import { require, tryResolve } from '../utils/require.ts'
 import type { LanguageContext } from '../custom-language.ts'
 import type { Logger } from '../options.ts'
 import type { Generator, GeneratorResult } from './index.ts'
@@ -16,14 +16,22 @@ import type { SourceMapInput } from 'rolldown'
 // TypeScript 7.1+ uses the API generator. To be removed in the next minor.
 const debug = createDebug('rolldown-plugin-dts:tsgo')
 
+// Output is piped rather than inherited so diagnostics reach the user through
+// the thrown error, i.e. through Rolldown, instead of being written straight
+// to the terminal.
 const spawnAsync = (...args: Parameters<typeof spawn>) =>
   new Promise<void>((resolve, reject) => {
     const child = spawn(...args)
+    let output = ''
+    child.stdout?.on('data', (chunk) => (output += chunk))
+    child.stderr?.on('data', (chunk) => (output += chunk))
     child.on('close', (code, signal) => {
-      if (code === 0) resolve()
-      else if (signal)
-        reject(new Error(`tsgo process terminated by signal ${signal}`))
-      else reject(new Error(`tsgo process exited with code ${code}`))
+      if (code === 0) return resolve()
+      const message = signal
+        ? `tsgo process terminated by signal ${signal}`
+        : `tsgo process exited with code ${code}`
+      output = output.trim()
+      reject(new Error(output ? `${message}\n${output}` : message))
     })
     child.on('error', (error) => reject(error))
   })
@@ -64,27 +72,35 @@ interface TsgoContext {
 
 export interface TsgoCliGeneratorOptions {
   tsgoPath: string
-  rootDir: string
   tsconfig: string
   sourcemap?: boolean
+  typecheck?: boolean
   languageContext: LanguageContext
 }
 
 export class TsgoCliGenerator implements Generator {
   private options: TsgoCliGeneratorOptions
   private context?: TsgoContext
+  private rootDir: string
 
   constructor(options: TsgoCliGeneratorOptions) {
     this.options = options
+    this.rootDir = path.parse(path.resolve(options.tsconfig)).root
   }
 
   async init(): Promise<void> {
-    const { tsgoPath, rootDir, tsconfig, sourcemap } = this.options
-    this.context = await runTsgo(tsgoPath, rootDir, tsconfig, sourcemap)
+    const { tsgoPath, tsconfig, sourcemap, typecheck } = this.options
+    this.context = await runTsgo(
+      tsgoPath,
+      this.rootDir,
+      tsconfig,
+      sourcemap,
+      typecheck,
+    )
   }
 
   async emit(_code: string, fileName: string): Promise<GeneratorResult> {
-    const { rootDir, languageContext } = this.options
+    const { languageContext } = this.options
     if (languageContext.isCustomLanguageFile(fileName)) {
       return {
         error: `tsgo does not support ${path.extname(fileName)} files.`,
@@ -96,10 +112,7 @@ export class TsgoCliGenerator implements Generator {
 
     const dtsPath = path.resolve(
       this.context.path,
-      path.relative(
-        path.resolve(rootDir),
-        filename_to_dts(fileName, languageContext),
-      ),
+      path.relative(this.rootDir, filename_to_dts(fileName, languageContext)),
     )
     if (!existsSync(dtsPath)) {
       debug('[tsgo]', dtsPath, 'is missing')
@@ -133,12 +146,22 @@ async function runTsgo(
   rootDir: string,
   tsconfig: string,
   sourcemap?: boolean,
+  typecheck?: boolean,
 ): Promise<TsgoContext> {
   debug('[tsgo] rootDir', rootDir)
   debug('[tsgo] using tsgo binary', tsgoPath)
 
   const tsgoDist = await mkdtemp(path.join(tmpdir(), 'rolldown-plugin-dts-'))
   debug('[tsgo] tsgoDist', tsgoDist)
+
+  const dispose = async () => {
+    if (debug.enabled) {
+      debug('[tsgo] skip cleanup of tsgoDist', tsgoDist)
+    } else {
+      debug('[tsgo] disposing tsgoDist', tsgoDist)
+      await rm(tsgoDist, { recursive: true, force: true }).catch(() => {})
+    }
+  }
 
   const args = [
     '--noEmit',
@@ -151,22 +174,20 @@ async function runTsgo(
     tsgoDist,
     '--rootDir',
     rootDir,
-    '--noCheck',
+    ...(typecheck ? [] : ['--noCheck']),
     ...(sourcemap ? ['--declarationMap'] : []),
   ]
   debug('[tsgo] args %o', args)
 
-  await spawnAsync(tsgoPath, args, { stdio: 'inherit' })
+  try {
+    await spawnAsync(tsgoPath, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (error) {
+    await dispose()
+    throw error
+  }
 
   return {
     path: tsgoDist,
-    async dispose() {
-      if (debug.enabled) {
-        debug('[tsgo] skip cleanup of tsgoDist', tsgoDist)
-      } else {
-        debug('[tsgo] disposing tsgoDist', tsgoDist)
-        await rm(tsgoDist, { recursive: true, force: true }).catch(() => {})
-      }
-    },
+    dispose,
   }
 }

@@ -44,6 +44,19 @@ export default defineConfig({
 
 See [rolldown.config.ts](./rolldown.config.ts) for the project's own setup.
 
+### Declaration-only builds
+
+With `dtsOnly: true`, each entry resolves to its declaration and the build emits
+no JavaScript. Entries may be source files, existing `.d.ts` files, or both:
+
+```ts
+export default defineConfig({
+  input: ['src/index.ts', 'types/globals.d.ts'],
+  plugins: [dts({ dtsOnly: true })],
+  output: { dir: 'dist' },
+})
+```
+
 ## Generators
 
 | Generator | Use it for                                                       | Requirement                                 |
@@ -83,33 +96,41 @@ dts({
 
 ### General
 
-| Option            | Description                                                                               | Default                 |
-| ----------------- | ----------------------------------------------------------------------------------------- | ----------------------- |
-| `generator`       | Built-in generator name or a custom `Generator` implementation.                           | Inferred                |
-| `tsc`             | Options for the built-in `tsc` generator.                                                 | `{}`                    |
-| `entry`           | Glob or globs selecting files to emit. Supports `!` negation and paths relative to `cwd`. | Rolldown entries        |
-| `cwd`             | Base directory for config discovery, globs, and relative paths.                           | `process.cwd()`         |
-| `dtsInput`        | Treat entry files as existing declarations.                                               | `false`                 |
-| `emitDtsOnly`     | Remove non-declaration chunks from the output.                                            | `false`                 |
-| `tsconfig`        | Config path; `true` discovers one and `false` disables loading.                           | Nearest `tsconfig.json` |
-| `tsconfigRaw`     | Raw config values merged over the loaded config.                                          | `{}`                    |
-| `compilerOptions` | Compiler options merged over the loaded config.                                           | `{}`                    |
-| `sourcemap`       | Emit `.d.ts.map` files.                                                                   | `declarationMap`        |
-| `resolver`        | Resolve declaration imports with `oxc` or `tsc`.                                          | `oxc`                   |
-| `cjsDefault`      | Convert a single default export to `export =`.                                            | `false`                 |
-| `sideEffects`     | Mark declaration modules as having side effects.                                          | `false`                 |
-| `logger`          | Logger implementing `info`, `warn`, and `error`.                                          | `console`               |
+| Option            | Description                                                                                                          | Default                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `generator`       | Built-in generator name or a custom `Generator` implementation.                                                      | Inferred                |
+| `tsc`             | Options for the built-in `tsc` generator.                                                                            | `{}`                    |
+| `entry`           | Glob or globs filtering which Rolldown entries emit declarations. Supports `!` negation and paths relative to `cwd`. | All Rolldown entries    |
+| `cwd`             | Base directory for config discovery, globs, and relative paths.                                                      | `process.cwd()`         |
+| `dtsOnly`         | Build declarations only. See [Declaration-only builds](#declaration-only-builds).                                    | `false`                 |
+| `tsconfig`        | Config path; `true` discovers one and `false` disables loading.                                                      | Nearest `tsconfig.json` |
+| `tsconfigRaw`     | Raw config values merged over the loaded config.                                                                     | `{}`                    |
+| `compilerOptions` | Compiler options merged over the loaded config.                                                                      | `{}`                    |
+| `sourcemap`       | Emit `.d.ts.map` files.                                                                                              | `declarationMap`        |
+| `resolver`        | Resolve declaration imports with `oxc` or `tsc`.                                                                     | `oxc`                   |
+| `cjsDefault`      | Convert a single default export to `export =`.                                                                       | `false`                 |
+| `sideEffects`     | Mark declaration modules as having side effects.                                                                     | `false`                 |
+| `typecheck`       | Fail the build on type errors, including declaration emit errors. Not supported by `oxc`.                            | `false`                 |
+| `logger`          | Logger implementing `info`, `warn`, and `error`.                                                                     | `console`               |
 
 `tsc.*`, `oxc.*`, `tsgo.*`, and `tsrs.*` apply only to their respective
 generators.
 
-`entry` may include files that are not Rolldown entry points:
+Without `typecheck`, declarations are emitted whenever TypeScript produces
+them, even if it reports errors. For example, a type that cannot be
+serialized becomes `any`. Enable `typecheck` to fail the build on such errors.
+
+`entry` filters Rolldown entries. It never adds declarations for files that
+are not entries. For example, to skip declarations for icon entries:
 
 ```ts
 dts({
   entry: ['src/**/*.ts', '!src/icons/**'],
 })
 ```
+
+`entry` cannot be combined with `dtsOnly`. In a declaration-only build, list the
+files in Rolldown `input` instead.
 
 `cjsDefault` only changes the emitted export syntax. It does not enable
 CommonJS-style declaration input.
@@ -260,7 +281,7 @@ export default {
 
 Declaration bundling requires an ESM Rolldown output. The `cjs` output format is
 not supported. For CommonJS packages, build the JavaScript output separately
-and use `emitDtsOnly` for a second declaration-only build.
+and use `dtsOnly` for a second declaration-only build.
 
 The following declaration input cannot be bundled:
 

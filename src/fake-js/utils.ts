@@ -13,6 +13,34 @@ export function isInfer(node: t.Node): node is t.Identifier {
   return is.Identifier(node) && node.name === 'infer'
 }
 
+/** Identifiers bound by a declaration id, e.g. `[a, { b }]` */
+export function collectPatternIdentifiers(
+  node: t.Node | null | undefined,
+): t.Identifier[] {
+  if (!node) return []
+
+  switch (node.type) {
+    case 'Identifier':
+      return [node]
+    case 'RestElement':
+      return collectPatternIdentifiers(node.argument)
+    case 'AssignmentPattern':
+      return collectPatternIdentifiers(node.left)
+    case 'ArrayPattern':
+      return node.elements.flatMap((element) =>
+        collectPatternIdentifiers(element),
+      )
+    case 'ObjectPattern':
+      return node.properties.flatMap((property) =>
+        collectPatternIdentifiers(
+          property.type === 'RestElement' ? property.argument : property.value,
+        ),
+      )
+  }
+
+  return []
+}
+
 export function nameOf(node: t.ModuleExportName): string {
   return node.type === 'Identifier' ? node.name : node.value
 }
@@ -30,6 +58,26 @@ export function TSEntityNameToRuntime(
     object: left,
     property: node.right,
     computed: false,
+  })
+}
+
+/**
+ * The reverse of {@link TSEntityNameToRuntime}, in place. A type name taken out
+ * as a runtime dependency comes back from Rolldown as a member expression,
+ * which the printer rejects in a type position.
+ */
+export function runtimeToTSEntityName(node: t.Node): void {
+  if (node.type !== 'MemberExpression') return
+
+  const { object, property } = node
+  runtimeToTSEntityName(object)
+  for (const key of ['object', 'property', 'computed', 'optional']) {
+    Reflect.deleteProperty(node, key)
+  }
+  Object.assign(node, {
+    type: 'TSQualifiedName',
+    left: object,
+    right: property,
   })
 }
 
@@ -80,6 +128,29 @@ export function isCjsDtsInputSyntax(node: t.ProgramStatement): boolean {
     (node.type === 'TSImportEqualsDeclaration' &&
       node.moduleReference.type === 'TSExternalModuleReference')
   )
+}
+
+export function findDefaultExportRef(
+  body: t.ProgramStatement[],
+): t.Identifier | undefined {
+  for (const stmt of body) {
+    const ref =
+      stmt.type === 'ExportDefaultDeclaration'
+        ? stmt.declaration
+        : stmt.type === 'TSExportAssignment'
+          ? stmt.expression
+          : undefined
+    if (ref) return ref.type === 'Identifier' ? ref : undefined
+  }
+}
+
+export function isLineMapped(
+  mappings: string,
+  code: string,
+  offset: number,
+): boolean {
+  const line = code.slice(0, offset).split('\n').length - 1
+  return !!mappings.split(';')[line]
 }
 
 export function overwriteNode<T>(node: t.Node, newNode: T): T {

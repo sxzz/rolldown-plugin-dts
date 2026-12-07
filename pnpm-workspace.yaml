@@ -4,7 +4,7 @@ trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 10080 # 7 days
 trustPolicyExcludePrune: true
 trustPolicyExclude:
-  - tsrs@0.20.1-ts7.1.0-beta
+  - tsrs
 shellEmulator: true
 
 overrides:
@@ -13,34 +13,34 @@ overrides:
   rolldown: 'catalog:'
 
 catalog:
-  '@astrojs/ts-plugin': ^1.10.12
+  '@astrojs/ts-plugin': ^1.11.0
   '@jridgewell/source-map': ^0.3.11
   '@sxzz/eslint-config': ^8.9.2
-  '@sxzz/prettier-config': ^2.3.3
+  '@sxzz/prettier-config': ^2.4.0
   '@sxzz/test-utils': ^0.5.20
   '@ts-macro/language-plugin': ^0.3.7
   '@ts-macro/tsc': ^0.3.7
-  '@types/node': ^26.6.6
-  '@volar/language-core': ^2.4.30
-  '@volar/typescript': ^2.4.30
-  '@vue/language-core': ^3.3.13
-  arktype: ^2.2.9
+  '@types/node': ^26.6.11
+  '@volar/language-core': ^2.4.31
+  '@volar/typescript': ^2.4.31
+  '@vue/language-core': ^3.3.14
+  arktype: ^2.2.10
   bumpp: ^12.3.0
-  eslint: ^10.13.0
-  prettier: ^3.9.10
-  rolldown: ^1.2.15
+  eslint: ^10.16.0
+  prettier: ^3.10.1
+  rolldown: ^1.4.0
   ts-macro: ^0.3.7
-  tsdown: ^0.23.3
-  tsnapi: ^1.5.0
-  tsrs: 0.20.1-ts7.1.0-beta
+  tsdown: ^0.23.8
+  tsnapi: ^1.6.1
+  tsrs: 7.1.0-rc.1
   typescript: ^6.0.3
-  typescript-next: 'npm:typescript@7.1.0-dev.20261025.1'
-  vitest: ^5.0.5
-  vue: ^3.5.44
-  vue-tsc: ^3.3.13
+  typescript-next: 'npm:typescript@7.1.0-dev.20261202.1'
+  vitest: ^5.1.2
+  vue: ^3.5.46
+  vue-tsc: ^3.3.14
   zod: ^4.6.7
 catalogs:
   prod:
-    get-tsconfig: 5.0.0-beta.6
+    get-tsconfig: 5.0.0-beta.7
     obug: ^3.0.0
-    yuku: ^0.25.0
+    yuku: ^0.30.0

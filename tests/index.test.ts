@@ -1,10 +1,25 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizePath, rolldownBuild } from '@sxzz/test-utils'
-import { describe, expect, test } from 'vitest'
-import { dts, type Generator } from '../src/index.ts'
+import { describe, expect, test, vi } from 'vitest'
+import {
+  dts,
+  resolveOptions,
+  type Generator,
+  type Options,
+} from '../src/index.ts'
+import type { Plugin, TransformResult } from 'rolldown'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -36,7 +51,7 @@ test('custom generator', async () => {
 
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/basic.ts'),
-    [dts({ generator, tsconfig: false, emitDtsOnly: true })],
+    [dts({ generator, tsconfig: false, dtsOnly: true })],
   )
 
   expect(snapshot).toContain('declare const custom: true')
@@ -62,7 +77,7 @@ test('resolve dependencies', async () => {
     [
       dts({
         generator: 'oxc',
-        emitDtsOnly: true,
+        dtsOnly: true,
       }),
     ],
     { external: ['rolldown'] },
@@ -85,13 +100,59 @@ describe('resolve paths', () => {
     const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
       dts({
         generator: 'oxc',
-        emitDtsOnly: true,
+        dtsOnly: true,
         tsconfig: path.resolve(root, 'tsconfig.json'),
         resolver,
       }),
     ])
     expect(snapshot).toMatchSnapshot()
   })
+})
+
+test.each<[string, Options]>([
+  ['tsc', { generator: 'tsc', tsc: { newContext: true } }],
+  ['tsc build', { generator: 'tsc', tsc: { build: true } }],
+  [
+    'tsgo',
+    {
+      generator: 'tsgo',
+      tsgo: { moduleUrl: import.meta.resolve('typescript-next') },
+    },
+  ],
+])('%s: tsconfig in a symlinked directory', async (_, options) => {
+  const dir = await realpath(
+    await mkdtemp(path.join(os.tmpdir(), 'rolldown-plugin-dts-')),
+  )
+  try {
+    const project = path.join(dir, 'project')
+    const alias = path.join(dir, 'alias')
+    await mkdir(project)
+    await writeFile(
+      path.join(project, 'index.ts'),
+      'export const value: number = 1',
+    )
+    // `files` must still resolve from `project`, not from the link target.
+    await writeFile(
+      path.join(dir, 'shared.json'),
+      JSON.stringify({ files: ['index.ts'] }),
+    )
+    await symlink(
+      path.join(dir, 'shared.json'),
+      path.join(project, 'tsconfig.json'),
+    )
+    await symlink(project, alias, 'junction')
+
+    const { snapshot } = await rolldownBuild(path.join(project, 'index.ts'), [
+      dts({
+        ...options,
+        tsconfig: path.join(alias, 'tsconfig.json'),
+        dtsOnly: true,
+      }),
+    ])
+    expect(snapshot).toContain('value: number')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 // Test alias mapping based on rolldown input option
@@ -104,7 +165,7 @@ test('input alias', async () => {
       output1: 'input1.ts',
       'output2/index': 'input2.ts',
     },
-    [dts({ emitDtsOnly: false })],
+    [dts()],
     { cwd: root },
   )
   const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
@@ -125,7 +186,7 @@ test('entry option - include glob', async () => {
       output1: 'input1.ts',
       'output2/index': 'input2.ts',
     },
-    [dts({ entry: 'input1.ts', emitDtsOnly: false, cwd: root })],
+    [dts({ entry: 'input1.ts', cwd: root })],
     { cwd: root },
   )
   const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
@@ -146,7 +207,6 @@ test('entry option - negation glob', async () => {
     [
       dts({
         entry: ['**/*.ts', '!input2.ts'],
-        emitDtsOnly: false,
         cwd: root,
       }),
     ],
@@ -160,12 +220,25 @@ test('entry option - negation glob', async () => {
   expect(fileNames).not.toContain('output2/index.d.ts')
 })
 
+test('entry option - does not add non-entry files', async () => {
+  const root = path.resolve(dirname, 'fixtures/alias')
+  const { chunks } = await rolldownBuild(
+    { output1: 'input1.ts' },
+    [dts({ entry: '**/*.ts', cwd: root })],
+    { cwd: root },
+  )
+  const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
+
+  // `input2.ts` and `shared.ts` match, but are only imported by the entry.
+  expect(fileNames).toEqual(['output1.d.ts', 'output1.js'])
+})
+
 test('isolated declaration error', async () => {
   const error = await rolldownBuild(
     path.resolve(dirname, 'fixtures/isolated-decl-error.ts'),
     [
       dts({
-        emitDtsOnly: true,
+        dtsOnly: true,
         generator: 'oxc',
       }),
     ],
@@ -197,7 +270,7 @@ test('tree-shaking', async () => {
 test('tree-shaking namespace import referenced by qualified name', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/tree-shaking-qualified-name/index.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     {
       treeshake: {
         moduleSideEffects: false,
@@ -210,14 +283,251 @@ test('tree-shaking namespace import referenced by qualified name', async () => {
   expect(snapshot).not.toContain('foo')
 })
 
+test('deprecated options map to dtsOnly', () => {
+  for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    expect(resolveOptions({ [key]: true, logger }).dtsOnly).toBe(true)
+    expect(logger.warn).toHaveBeenCalledWith(
+      `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
+    )
+  }
+})
+
+test('dtsOnly rejects entry', () => {
+  for (const options of [
+    { dtsOnly: true },
+    { dtsInput: true },
+    { emitDtsOnly: true },
+  ]) {
+    expect(() =>
+      resolveOptions({
+        ...options,
+        entry: 'src/*.ts',
+        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      }),
+    ).toThrow('The `entry` option cannot be combined with `dtsOnly`')
+  }
+})
+
+test('dtsOnly accepts source and declaration entries together', async () => {
+  const { chunks } = await rolldownBuild(
+    [
+      path.resolve(dirname, 'fixtures/basic.ts'),
+      path.resolve(dirname, 'fixtures/dts-input.d.ts'),
+    ],
+    [dts({ dtsOnly: true })],
+  )
+  expect(chunks.map((chunk) => chunk.fileName).toSorted()).toEqual([
+    'basic.d.ts',
+    'dts-input.d.ts',
+  ])
+})
+
+test.each<[string, RegExp, RegExp]>([
+  ['[name].d.ts', /^basic\.d\.ts$/, /^dts-input\.d\.ts$/],
+  ['[name].d.mts', /^basic\.d\.mts$/, /^dts-input\.d\.mts$/],
+  ['[name].ts', /^basic\.d\.ts$/, /^dts-input\.d\.ts$/],
+  ['[name].mjs', /^basic\.d\.mts$/, /^dts-input\.d\.mts$/],
+  [
+    'types/[name]-[hash].d.ts',
+    /^types\/basic-[\w-]+\.d\.ts$/,
+    /^types\/dts-input-[\w-]+\.d\.ts$/,
+  ],
+])(
+  'dtsOnly with entryFileNames %s does not duplicate `.d`',
+  async (entryFileNames, sourceFile, declarationFile) => {
+    const { chunks } = await rolldownBuild(
+      [
+        path.resolve(dirname, 'fixtures/basic.ts'),
+        path.resolve(dirname, 'fixtures/dts-input.d.ts'),
+      ],
+      [dts({ dtsOnly: true })],
+      {},
+      { entryFileNames },
+    )
+    const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(fileNames).toHaveLength(2)
+    expect(fileNames[0]).toMatch(sourceFile)
+    expect(fileNames[1]).toMatch(declarationFile)
+  },
+)
+
+test('dtsOnly keeps code added by later transforms out of declarations', async () => {
+  const { snapshot } = await rolldownBuild(
+    path.resolve(dirname, 'fixtures/basic.ts'),
+    [
+      {
+        name: 'inject-import',
+        transform(code, id) {
+          if (!id.endsWith('basic.ts')) return
+          return `import { ref } from 'vue'\nref()\n${code}`
+        },
+      },
+      dts({ dtsOnly: true }),
+    ],
+    { external: ['vue'] },
+  )
+  expect(snapshot).not.toContain('vue')
+  expect(snapshot).toContain('export declare const foo: number')
+})
+
+test.each([undefined, true, {}])(
+  'dtsOnly drops unused external imports (treeshake: %o)',
+  async (treeshake) => {
+    const { snapshot } = await rolldownBuild(
+      path.resolve(dirname, 'fixtures/dts-only-unused-external/index.d.ts'),
+      [dts({ dtsOnly: true })],
+      { platform: 'node', treeshake },
+    )
+    expect(snapshot).not.toContain('node:http')
+    expect(snapshot).toContain('type A = string')
+  },
+)
+
+test('dtsOnly keeps global augmentations of side-effect imports', async () => {
+  const { snapshot } = await rolldownBuild(
+    path.resolve(dirname, 'rollup-plugin-dts/extend-global-module/index.d.ts'),
+    [dts({ dtsOnly: true, tsconfig: false })],
+    { treeshake: undefined },
+  )
+  expect(snapshot).toContain('second2: Second')
+  expect(snapshot).toContain('declare module "foobar"')
+})
+
+test('keeps untyped JS dependencies external with emitJs', async () => {
+  const root = path.resolve(dirname, 'fixtures/emit-js-untyped-dep')
+
+  const { chunks } = await rolldownBuild(
+    [path.join(root, 'index.ts')],
+    [dts({ emitJs: true, tsconfig: false, dtsOnly: true })],
+    { cwd: root },
+  )
+  expect(chunks[0].code).toContain('from "untyped-dep"')
+})
+
 describe('dts input', () => {
   test('input array', async () => {
     const { snapshot, chunks } = await rolldownBuild(
       [path.resolve(dirname, 'fixtures/dts-input.d.ts')],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
     )
     expect(chunks[0].fileName).toBe('dts-input.d.ts')
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('binding patterns in variable declarations', async () => {
+    const { snapshot } = await rolldownBuild(
+      [path.resolve(dirname, 'fixtures/dts-binding-pattern.d.ts')],
+      [dts({ dtsOnly: true })],
+      {},
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('renamed bindings in binding patterns', async () => {
+    const { snapshot } = await rolldownBuild(
+      [path.resolve(dirname, 'fixtures/dts-binding-pattern-rename/index.d.ts')],
+      [dts({ dtsOnly: true })],
+      {},
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/index.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      {},
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed external imports from namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/index.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from dotted namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/dotted.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from namespace members named like a type parameter', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/type-param.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from nested namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/nested.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./dep.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('deconflicts renamed imports from destructured namespace members', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/destructured.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+      { external: ['./handler.js'] },
+    )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('bundles namespace members named with reserved words', async () => {
+    const { snapshot } = await rolldownBuild(
+      [
+        path.resolve(
+          dirname,
+          'fixtures/dts-namespace-shadowed-import/reserved.d.ts',
+        ),
+      ],
+      [dts({ dtsOnly: true })],
+    )
     expect(snapshot).toMatchSnapshot()
   })
 
@@ -231,7 +541,7 @@ describe('dts input', () => {
           'rollup-plugin-dts/issue-89-import-equals/index.d.ts',
         ),
       ],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {
         onwarn(warning) {
           warnings.push(warning.message)
@@ -257,7 +567,7 @@ describe('dts input', () => {
 
     await rolldownBuild(
       [path.join(root, 'index.d.ts')],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {
         cwd: root,
         onwarn(warning) {
@@ -280,7 +590,7 @@ describe('dts input', () => {
 
     const { chunks } = await rolldownBuild(
       [path.join(root, 'index.d.ts')],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {
         cwd: root,
         external: 'cjs-dts-dep',
@@ -297,7 +607,7 @@ describe('dts input', () => {
   test('input object', async () => {
     const { snapshot, chunks } = await rolldownBuild(
       { index: path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
     )
     expect(chunks[0].fileName).toBe('index.d.ts')
     expect(snapshot).toMatchSnapshot()
@@ -306,7 +616,7 @@ describe('dts input', () => {
   test('.d in chunk name', async () => {
     const { chunks } = await rolldownBuild(
       { 'index.d': path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
     )
     expect(chunks[0].fileName).toBe('index.d.ts')
   })
@@ -314,7 +624,7 @@ describe('dts input', () => {
   test('full extension in chunk name', async () => {
     const { chunks } = await rolldownBuild(
       { 'index.d.mts': path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
     )
     expect(chunks[0].fileName).toBe('index.d.mts')
   })
@@ -322,7 +632,7 @@ describe('dts input', () => {
   test('custom entryFileNames with .d', async () => {
     const { chunks } = await rolldownBuild(
       { index: path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       {
         entryFileNames: '[name].d.cts',
@@ -334,7 +644,7 @@ describe('dts input', () => {
   test('custom entryFileNames without .d', async () => {
     const { chunks } = await rolldownBuild(
       [path.resolve(dirname, 'fixtures/dts-input.d.ts')],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       { entryFileNames: '[name].mts' },
     )
@@ -344,7 +654,7 @@ describe('dts input', () => {
   test('custom entryFileNames function', async () => {
     const { chunks } = await rolldownBuild(
       { index: path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       {
         entryFileNames: () => '[name].mts',
@@ -356,7 +666,7 @@ describe('dts input', () => {
   test('invalid entryFileNames gets overridden with stripped .d', async () => {
     const { chunks } = await rolldownBuild(
       { 'index.d': path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       { entryFileNames: '[name].invalid' },
     )
@@ -366,7 +676,7 @@ describe('dts input', () => {
   test('invalid entryFileNames gets overridden and preserves subextension', async () => {
     const { chunks } = await rolldownBuild(
       { 'index.asdf': path.resolve(dirname, 'fixtures/dts-input.d.ts') },
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       { entryFileNames: '[name].invalid' },
     )
@@ -379,7 +689,7 @@ describe('dts input', () => {
         path.resolve(dirname, 'fixtures/dts-multi-input/input1.d.ts'),
         path.resolve(dirname, 'fixtures/dts-multi-input/input2.d.ts'),
       ],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       {
         entryFileNames: '[name].mts',
@@ -404,7 +714,7 @@ describe('dts input', () => {
         path.resolve(dirname, 'fixtures/dts-multi-input/input1.d.ts'),
         path.resolve(dirname, 'fixtures/dts-multi-input/input2.d.ts'),
       ],
-      [dts({ dtsInput: true })],
+      [dts({ dtsOnly: true })],
       {},
       {
         chunkFileNames: 'chunks/[hash]-[name].ts',
@@ -499,7 +809,7 @@ describe('entryFileNames', () => {
         path.resolve(dirname, 'fixtures/alias/input1.ts'),
         path.resolve(dirname, 'fixtures/alias/input2.ts'),
       ],
-      [dts({ emitDtsOnly: true })],
+      [dts({ dtsOnly: true })],
       {},
       {
         entryFileNames: '[name].mjs',
@@ -522,7 +832,7 @@ describe('entryFileNames', () => {
         path.resolve(dirname, 'fixtures/dts-multi-input/input1.d.ts'),
         path.resolve(dirname, 'fixtures/dts-multi-input/input2.d.ts'),
       ],
-      [dts({ emitDtsOnly: true })],
+      [dts({ dtsOnly: true })],
       {},
       {
         chunkFileNames: 'chunks/[hash]-[name].js',
@@ -540,12 +850,87 @@ describe('entryFileNames', () => {
 
     expect(snapshot).toMatchSnapshot()
   })
+
+  test('respects dts extension from a naming function in unbundled dts-only builds', async () => {
+    const { chunks } = await rolldownBuild(
+      {
+        cache: path.resolve(
+          dirname,
+          'fixtures/dts-only-out-extension/cache.ts',
+        ),
+        event: path.resolve(
+          dirname,
+          'fixtures/dts-only-out-extension/event.ts',
+        ),
+      },
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        preserveModules: true,
+        entryFileNames: (chunk) =>
+          `[name]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`,
+        chunkFileNames: (chunk) =>
+          `[name]-[hash]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`,
+      },
+    )
+
+    expect(chunks.map((chunk) => chunk.fileName).toSorted()).toStrictEqual([
+      'cache.d.ts',
+      'error-shape.d.ts',
+      'event.d.ts',
+    ])
+
+    for (const fileName of ['cache.d.ts', 'event.d.ts']) {
+      const chunk = chunks.find((chunk) => chunk.fileName === fileName)
+      expect(chunk?.type).toBe('chunk')
+      if (chunk?.type === 'chunk') {
+        expect(chunk.code).toContain('from "./error-shape.js"')
+      }
+    }
+  })
+
+  test('passes `.d` chunk names to naming functions in dts-only builds', async () => {
+    const names: string[] = []
+    const { chunks } = await rolldownBuild(
+      {
+        cache: path.resolve(
+          dirname,
+          'fixtures/dts-only-out-extension/cache.ts',
+        ),
+        event: path.resolve(
+          dirname,
+          'fixtures/dts-only-out-extension/event.ts',
+        ),
+      },
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        entryFileNames: (chunk) => {
+          names.push(chunk.name)
+          return `[name]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`
+        },
+        chunkFileNames: (chunk) => {
+          names.push(chunk.name)
+          return `[name]-[hash]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`
+        },
+      },
+    )
+
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.every((name) => name.endsWith('.d'))).toBe(true)
+
+    const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(fileNames).toHaveLength(3)
+    expect(fileNames[0]).toBe('cache.d.ts')
+    expect(fileNames[1]).toMatch(/^error-shape-[\w-]+\.d\.ts$/)
+    expect(fileNames[2]).toBe('event.d.ts')
+  })
 })
 
 test('type-only export', async () => {
   const { snapshot } = await rolldownBuild(
     [path.resolve(dirname, 'fixtures/type-only-export/index.ts')],
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -564,7 +949,7 @@ test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(
       [path.resolve(dirname, 'fixtures/cjs-exports.ts')],
-      [dts({ emitDtsOnly: true, cjsDefault: true })],
+      [dts({ dtsOnly: true, cjsDefault: true })],
     )
     expect(snapshot).toMatchSnapshot()
   }
@@ -573,7 +958,7 @@ test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(
       [path.resolve(dirname, 'fixtures/cjs-default-decl.ts')],
-      [dts({ emitDtsOnly: true, cjsDefault: true })],
+      [dts({ dtsOnly: true, cjsDefault: true })],
     )
     expect(snapshot).toContain('export = Foo;')
   }
@@ -582,7 +967,7 @@ test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(
       [path.resolve(dirname, 'fixtures/cjs-default-mixed.ts')],
-      [dts({ emitDtsOnly: true, cjsDefault: true })],
+      [dts({ dtsOnly: true, cjsDefault: true })],
     )
     expect(snapshot).not.toContain('export =')
     expect(snapshot).toMatchSnapshot()
@@ -594,7 +979,7 @@ test('declare module', async () => {
     path.resolve(dirname, 'fixtures/declare-module.ts'),
     [
       dts({
-        emitDtsOnly: true,
+        dtsOnly: true,
       }),
     ],
     { platform: 'node' },
@@ -602,11 +987,35 @@ test('declare module', async () => {
   expect(snapshot).toMatchSnapshot()
 })
 
+// `rolldownBuild` disables tree-shaking, so Rolldown includes its whole
+// runtime. Without code splitting, the runtime is inlined into the chunk.
+test('drops the inlined runtime import', async () => {
+  const { snapshot } = await rolldownBuild(
+    path.resolve(dirname, 'fixtures/declare-module.ts'),
+    [dts({ dtsOnly: true })],
+    { platform: 'node' },
+    { codeSplitting: false },
+  )
+  expect(snapshot).not.toContain('node:module')
+  expect(snapshot).toContain('declare module "virtual"')
+})
+
+test('keeps createRequire imported by declarations', async () => {
+  const { snapshot } = await rolldownBuild(
+    path.resolve(dirname, 'fixtures/runtime-create-require.d.ts'),
+    [dts({ dtsOnly: true })],
+    { platform: 'node' },
+    { codeSplitting: false },
+  )
+  expect(snapshot).toContain('import { createRequire } from "node:module"')
+  expect(snapshot).toContain('typeof createRequire')
+})
+
 test('should error when file import cannot be found', async () => {
   await expect(() =>
     rolldownBuild(path.resolve(dirname, 'fixtures/unresolved-import/ts.ts'), [
       dts({
-        emitDtsOnly: true,
+        dtsOnly: true,
       }),
     ]),
   ).rejects.toThrow("Could not resolve './missing-file'")
@@ -615,7 +1024,7 @@ test('should error when file import cannot be found', async () => {
 test('manualChunks', async () => {
   const { snapshot, chunks } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/manual-chunk/entry.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     {},
     {
       manualChunks(id) {
@@ -630,7 +1039,7 @@ test('manualChunks', async () => {
 test('codeSplitting', async () => {
   const { snapshot, chunks } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/manual-chunk/entry.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     {},
     {
       codeSplitting: {
@@ -646,17 +1055,17 @@ test('re-export from lib', async () => {
   const cwd = path.resolve(dirname, 'fixtures/re-export-lib')
   const { snapshot: onlyA } = await rolldownBuild(
     ['a.ts'],
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     { cwd },
   )
   const { snapshot: onlyB } = await rolldownBuild(
     ['b.ts'],
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     { cwd },
   )
   const { snapshot: both } = await rolldownBuild(
     ['a.ts', 'b.ts'],
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     { cwd },
   )
   expect(onlyA).toMatchSnapshot('onlyA')
@@ -664,11 +1073,23 @@ test('re-export from lib', async () => {
   expect(both).toMatchSnapshot('both')
 })
 
+// #354
+test('namespace of a module re-exporting from lib', async () => {
+  const cwd = path.resolve(dirname, 'fixtures/namespace-re-export-lib')
+  const { snapshot } = await rolldownBuild(
+    ['index.ts'],
+    [dts({ dtsOnly: true })],
+    { cwd },
+  )
+  expect(snapshot).toContain('declare namespace lib_d_exports')
+  expect(snapshot).toMatchSnapshot()
+})
+
 test('cyclic import', async () => {
   const cwd = path.resolve(dirname, 'fixtures/cyclic-import')
   const { snapshot } = await rolldownBuild(
     ['a.ts', 'b.ts'],
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
     { cwd },
   )
   expect(snapshot).toMatchSnapshot()
@@ -679,7 +1100,7 @@ test('side effects', async () => {
     path.resolve(dirname, 'fixtures/side-effects/index.ts'),
     [
       dts({
-        emitDtsOnly: true,
+        dtsOnly: true,
         sideEffects: true,
       }),
     ],
@@ -697,7 +1118,7 @@ test('side effects', async () => {
 test('infer type parameter', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/infer-type-param.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
   // Ensure type parameter U is not renamed to U$1
@@ -708,7 +1129,7 @@ test('infer type parameter', async () => {
 test('infer false branch', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/infer-false-branch/index.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
   expect(snapshot).toContain(
@@ -720,7 +1141,7 @@ test('infer false branch', async () => {
 test('css.ts files', async () => {
   const root = path.resolve(dirname, 'fixtures/css-ts')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
-    dts({ emitDtsOnly: true }),
+    dts({ dtsOnly: true }),
   ])
   expect(snapshot).toMatchSnapshot()
 })
@@ -729,7 +1150,7 @@ test('css.ts files', async () => {
 test('real css imports are externalized', async () => {
   const root = path.resolve(dirname, 'fixtures/css-real')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
-    dts({ emitDtsOnly: true }),
+    dts({ dtsOnly: true }),
   ])
   expect(snapshot).toMatchSnapshot()
   expect(snapshot).not.toContain('.main')
@@ -738,7 +1159,7 @@ test('real css imports are externalized', async () => {
 test('scss imports are externalized', async () => {
   const root = path.resolve(dirname, 'fixtures/css-scss')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
-    dts({ emitDtsOnly: true }),
+    dts({ dtsOnly: true }),
   ])
   expect(snapshot).toMatchSnapshot()
   expect(snapshot).not.toContain('.main')
@@ -747,7 +1168,7 @@ test('scss imports are externalized', async () => {
 test('sub namespace', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/sub-namespace.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -761,9 +1182,8 @@ test('deterministic namespace import index', async () => {
       ['a.d.ts', 'b.d.ts', 'c.d.ts'],
       [
         dts({
-          dtsInput: true,
+          dtsOnly: true,
           tsconfig: path.resolve(cwd, 'tsconfig.json'),
-          emitDtsOnly: true,
         }),
       ],
       { cwd },
@@ -783,7 +1203,7 @@ test('deterministic namespace import index', async () => {
 test('decorators', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/decorator.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -791,7 +1211,7 @@ test('decorators', async () => {
 test('method signature', async () => {
   const root = path.resolve(dirname, 'fixtures/method-signature')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
-    dts({ emitDtsOnly: true }),
+    dts({ dtsOnly: true }),
   ])
   expect(snapshot).toMatchSnapshot()
 })
@@ -799,7 +1219,7 @@ test('method signature', async () => {
 test('import = syntax', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/import-equals.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -807,7 +1227,7 @@ test('import = syntax', async () => {
 test('declaration with export', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/export-decl.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -815,7 +1235,7 @@ test('declaration with export', async () => {
 test('inline exports keep other declarations private', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/export-decl-private.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -848,12 +1268,48 @@ describe('rolldown runtime chunk', () => {
       '_virtual/_rolldown/runtime.js',
     )
   })
+
+  test('helper import dropped with keepNames', async () => {
+    const { chunks } = await rolldownBuild(
+      path.resolve(dirname, 'fixtures/runtime-dts-only/index.ts'),
+      [dts()],
+      {},
+      { preserveModules: true, keepNames: true },
+    )
+    expect(chunks.map((chunk) => chunk.fileName).toSorted()).toStrictEqual([
+      'index.d.ts',
+      'index.js',
+      'worker.d.ts',
+    ])
+    for (const chunk of chunks) {
+      if (chunk.type === 'chunk' && chunk.fileName.endsWith('.d.ts')) {
+        expect(chunk.code).not.toContain('__name')
+      }
+    }
+  })
+
+  test('helper import dropped from dts with keepNames when used by js chunks', async () => {
+    const { chunks } = await rolldownBuild(
+      path.resolve(dirname, 'fixtures/source-map/index.ts'),
+      [dts()],
+      {},
+      { preserveModules: true, keepNames: true },
+    )
+    expect(chunks.map((chunk) => chunk.fileName)).toContain(
+      '_virtual/_rolldown/runtime.js',
+    )
+    for (const chunk of chunks) {
+      if (chunk.type === 'chunk' && chunk.fileName.endsWith('.d.ts')) {
+        expect(chunk.code).not.toContain('runtime')
+      }
+    }
+  })
 })
 
 test('file doc comment before an import', async () => {
   const { snapshot } = await rolldownBuild(
     path.resolve(dirname, 'fixtures/file-doc-comment/index.ts'),
-    [dts({ emitDtsOnly: true })],
+    [dts({ dtsOnly: true })],
   )
   expect(snapshot).toContain('Docs for this entry point.')
   // only the entry's own comment, not those of the modules it inlines
@@ -869,7 +1325,7 @@ test('file doc comment removed before a rebuild', async () => {
     })
     const input = path.join(dir, 'index.ts')
     // reusing the plugins mimics a watch rebuild, which transforms again
-    const plugins = [dts({ emitDtsOnly: true })]
+    const plugins = [dts({ dtsOnly: true })]
 
     const first = await rolldownBuild(input, plugins)
     expect(first.snapshot).toContain('Docs for this entry point.')
@@ -878,6 +1334,45 @@ test('file doc comment removed before a rebuild', async () => {
     await writeFile(input, code.replace(/^\/\*\*[\s\S]*?\*\/\n/, ''))
     const second = await rolldownBuild(input, plugins)
     expect(second.snapshot).not.toContain('Docs for this entry point.')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('release the previous build state on rebuild', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'dts-rebuild-'))
+  try {
+    const input = path.join(dir, 'index.ts')
+    await writeFile(input, 'export interface A { a: string }')
+
+    // reusing the plugins mimics a watch rebuild
+    let reuse = false
+    let cached: TransformResult
+    const plugins = dts({ dtsOnly: true }).map((plugin): Plugin => {
+      if (plugin.name !== 'rolldown-plugin-dts:fake-js') return plugin
+      const transform = plugin.transform as Extract<
+        Plugin['transform'],
+        { handler: unknown }
+      >
+      return {
+        ...plugin,
+        transform: {
+          ...transform,
+          async handler(...args) {
+            if (reuse) return cached
+            return (cached = await transform.handler.apply(this, args))
+          },
+        },
+      }
+    })
+
+    const first = await rolldownBuild(input, plugins)
+    expect(first.snapshot).toContain('interface A')
+
+    // The output of the previous transform refers to the declarations it
+    // stored, which no longer exist.
+    reuse = true
+    await expect(rolldownBuild(input, plugins)).rejects.toThrow()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
