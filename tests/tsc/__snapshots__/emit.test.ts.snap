@@ -9,7 +9,7 @@ export declare function makeBox(): {
 
 exports[`tsc > arktype 1`] = `
 "// arktype.d.ts
-export declare const test: import("arktype/internal/variants/object.ts").ObjectType<{
+export declare const test: import("arktype").ObjectType<{
   test: string;
 }, {}>;"
 `;
