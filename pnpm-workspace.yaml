@@ -32,7 +32,7 @@ catalog:
   ts-macro: ^0.3.7
   tsdown: ^0.23.8
   tsnapi: ^1.6.1
-  tsrs: 7.1.0-beta.tsrs7
+  tsrs: 7.1.0-rc.1
   typescript: ^6.0.3
   typescript-next: 'npm:typescript@7.1.0-dev.20261202.1'
   vitest: ^5.1.2
@@ -42,6 +42,6 @@ catalog:
 catalogs:
   prod:
     dts-resolver: ^3.0.0
-    get-tsconfig: 5.0.0-beta.6
+    get-tsconfig: 5.0.0-beta.7
     obug: ^3.0.0
     yuku: ^0.30.0
