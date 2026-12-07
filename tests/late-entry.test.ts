@@ -18,7 +18,7 @@ test('keeps declaration exports when an import reaches an entry first', async ()
     transform: {
       order: 'post',
       handler(_code, id) {
-        if (id.endsWith('/extra.ts')) resolve()
+        if (path.basename(id) === 'extra.ts') resolve()
       },
     },
   }
