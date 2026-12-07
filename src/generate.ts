@@ -133,14 +133,19 @@ export function createGeneratePlugin(
       )
         ? options.input.map((id) => [undefined, id])
         : Object.entries(options.input)
-      for (const [name, id] of inputs) {
-        debug('resolving input %s -> %s', name, id)
-        let resolved = await this.resolve(id)
-        if (!id.startsWith('./')) {
-          resolved ||= await this.resolve(`./${id}`)
-        }
-        const resolvedId = resolved?.id || id
-        debug('resolved input %s -> %s', id, resolvedId)
+      const resolvedInputs = await Promise.all(
+        inputs.map(async ([name, id]) => {
+          debug('resolving input %s -> %s', name, id)
+          let resolved = await this.resolve(id)
+          if (!id.startsWith('./')) {
+            resolved ||= await this.resolve(`./${id}`)
+          }
+          const resolvedId = resolved?.id || id
+          debug('resolved input %s -> %s', id, resolvedId)
+          return [name, resolvedId] as const
+        }),
+      )
+      for (const [name, resolvedId] of resolvedInputs) {
         if (name) inputAliasMap.set(resolvedId, name)
         if (dtsOnly && isSourceFile(resolvedId)) inputIds.add(resolvedId)
       }
@@ -178,6 +183,7 @@ export function createGeneratePlugin(
 
     resolveId: {
       order: dtsOnly ? 'pre' : undefined,
+      filter: dtsOnly ? undefined : { id: RE_DTS },
       async handler(id, importer, extraOptions) {
         if (dtsMap.has(id)) {
           debug('resolve dts id %s', id)
