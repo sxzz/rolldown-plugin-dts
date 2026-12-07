@@ -80,6 +80,22 @@ export interface Options extends DeprecatedOptions {
   cwd?: string
 
   /**
+   * Bundles declarations through Rolldown.
+   *
+   * Set to `false` to emit declarations directly for each module chunk without
+   * running the declaration-bundling pipeline. Intended for unbundled builds
+   * (`output.preserveModules: true`), especially projects with many files.
+   *
+   * Relative specifiers (and `tsconfig` `paths` aliases) are rewritten to match
+   * the emitted output extensions, and local type-only modules referenced by
+   * emitted declarations are emitted alongside them. `cjsDefault` and
+   * `sideEffects` only apply when `bundle` is `true`.
+   *
+   * @default true
+   */
+  bundle?: boolean
+
+  /**
    * Builds declarations only. Each entry resolves to its declaration, so the
    * build emits no JavaScript. Entries may be source files or existing
    * declaration files.
@@ -373,6 +389,7 @@ export function resolveOptions({
   generator,
   entry,
   cwd = process.cwd(),
+  bundle = true,
   dtsOnly = false,
   tsconfig,
   tsconfigRaw: overriddenTsconfigRaw = {},
@@ -644,6 +661,7 @@ export function resolveOptions({
     generator,
     entry: resolvedEntry,
     cwd,
+    bundle,
     dtsOnly,
     tsconfig,
     tsconfigRaw,
