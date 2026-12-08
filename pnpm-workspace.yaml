@@ -24,7 +24,7 @@ catalog:
   '@volar/language-core': ^2.4.33
   '@volar/typescript': ^2.4.33
   '@vue/language-core': ^3.4.1
-  arktype: ^3.0.4
+  arktype: ^3.0.5
   bumpp: ^12.3.0
   eslint: ^10.16.0
   prettier: ^3.10.2
@@ -44,4 +44,4 @@ catalogs:
     dts-resolver: ^3.0.0
     get-tsconfig: 5.0.0-beta.7
     obug: ^3.0.0
-    yuku: ^0.30.0
+    yuku: ^0.30.1
