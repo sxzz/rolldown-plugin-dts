@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizePath, rolldownBuild } from '@sxzz/test-utils'
+import { rolldown, type Plugin, type TransformResult } from 'rolldown'
 import { describe, expect, test, vi } from 'vitest'
 import {
   dts,
@@ -19,7 +20,6 @@ import {
   type Generator,
   type Options,
 } from '../src/index.ts'
-import type { Plugin, TransformResult } from 'rolldown'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -517,6 +517,56 @@ describe('dts input', () => {
     )
     expect(snapshot).toMatchSnapshot()
   })
+
+  test.each(['index', 'merged', 'collision', 'generic'])(
+    'preserves namespace self-import queries (%s)',
+    async (input) => {
+      /// @case A namespace queries a same-module export with a name also declared in a namespace.
+      /// @expect The query retains its outer binding and generated aliases avoid existing names.
+      const { snapshot } = await rolldownBuild(
+        [
+          path.resolve(
+            dirname,
+            `fixtures/dts-namespace-self-import/${input}.d.ts`,
+          ),
+        ],
+        [dts({ dtsOnly: true })],
+      )
+      expect(snapshot).toContain('declare const __namespaceTypeof')
+      expect(snapshot).not.toContain('Details: typeof Details;')
+      expect(snapshot).toMatchSnapshot()
+    },
+  )
+
+  test.each(['index', 'generic'])(
+    'preserves namespace self-import queries across repeated generation (%s)',
+    async (input) => {
+      /// @case Generate declarations twice from the same bundle without re-transforming inputs.
+      /// @expect Both outputs contain the declaration alias and remain identical.
+      const bundle = await rolldown({
+        input: path.resolve(
+          dirname,
+          `fixtures/dts-namespace-self-import/${input}.d.ts`,
+        ),
+        plugins: [dts({ dtsOnly: true })],
+      })
+      try {
+        const outputs: string[] = []
+        for (let generation = 0; generation < 2; generation++) {
+          const { output } = await bundle.generate({ format: 'es' })
+          const code = output
+            .filter((chunk) => chunk.type === 'chunk')
+            .map((chunk) => chunk.code)
+            .join('\n')
+          expect(code).toContain('declare const __namespaceTypeof')
+          outputs.push(code)
+        }
+        expect(outputs[1]).toBe(outputs[0])
+      } finally {
+        await bundle.close()
+      }
+    },
+  )
 
   test('bundles namespace members named with reserved words', async () => {
     const { snapshot } = await rolldownBuild(
