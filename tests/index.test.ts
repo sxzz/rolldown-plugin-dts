@@ -1377,3 +1377,104 @@ test('release the previous build state on rebuild', async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+describe('implicit declaration-file exports', () => {
+  test('preserves implicit exports when bundling JS + .d.ts with dtsOnly', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'dts-implicit-export-'))
+    try {
+      await writeFile(
+        path.join(dir, 'tsconfig.json'),
+        JSON.stringify({
+          compilerOptions: {
+            allowJs: true,
+            checkJs: true,
+            declaration: true,
+            emitDeclarationOnly: true,
+            module: 'ESNext',
+            moduleResolution: 'Bundler',
+          },
+          include: ['index.js', 'model.d.ts'],
+        }),
+      )
+      await writeFile(
+        path.join(dir, 'model.d.ts'),
+        `type Item = { id: string };\nexport type Box<T extends Item> = { value: T };\n`,
+      )
+      await writeFile(
+        path.join(dir, 'index.js'),
+        `/** @type {import('./model.js').Box<import('./model.js').Item>} */\nexport const box = { value: { id: 'ok' } };\n`,
+      )
+
+      const warnings: string[] = []
+      const { snapshot } = await rolldownBuild(
+        path.join(dir, 'index.js'),
+        [
+          dts({
+            dtsOnly: true,
+            generator: 'tsc',
+            emitJs: true,
+            tsconfig: path.join(dir, 'tsconfig.json'),
+          }),
+        ],
+        {
+          onwarn(warning) {
+            warnings.push(warning.code || warning.message)
+          },
+        },
+      )
+
+      expect(warnings).not.toContain('IMPORT_IS_UNDEFINED')
+      expect(snapshot).toContain('type Item =')
+      expect(snapshot).toContain('Box<Item>')
+      expect(snapshot).not.toContain('Box<undefined>')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('handles merged implicit declarations without duplicate export errors', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'dts-implicit-merged-'))
+    try {
+      await writeFile(
+        path.join(dir, 'dep.d.ts'),
+        `interface Merged { a: string }\ninterface Merged { b: number }\nexport type UseMerged = Merged;\n`,
+      )
+      await writeFile(
+        path.join(dir, 'index.d.ts'),
+        `import type { Merged, UseMerged } from './dep.d.ts';\nexport type Result = [Merged, UseMerged];\n`,
+      )
+
+      const { snapshot } = await rolldownBuild(path.join(dir, 'index.d.ts'), [
+        dts({ dtsOnly: true, tsconfig: false }),
+      ])
+
+      expect(snapshot).toContain('a: string')
+      expect(snapshot).toContain('b: number')
+      expect(snapshot).toContain('export type Result = [Merged, UseMerged]')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('does not implicitly export declarations when export {} is present', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'dts-explicit-scope-'))
+    try {
+      await writeFile(
+        path.join(dir, 'dep.d.ts'),
+        `type Hidden = { id: string };\nexport type Visible = { ok: true };\nexport {};\n`,
+      )
+      await writeFile(
+        path.join(dir, 'index.d.ts'),
+        `import type { Hidden, Visible } from './dep.d.ts';\nexport type Result = [Hidden, Visible];\n`,
+      )
+
+      await expect(
+        rolldownBuild(path.join(dir, 'index.d.ts'), [
+          dts({ dtsOnly: true, tsconfig: false }),
+        ]),
+      ).rejects.toThrow(/MISSING_EXPORT/)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
