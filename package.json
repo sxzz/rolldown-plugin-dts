@@ -1,7 +1,7 @@
 {
   "name": "rolldown-plugin-dts",
   "type": "module",
-  "version": "0.30.4",
+  "version": "0.30.5",
   "description": "A Rolldown plugin to generate and bundle dts files.",
   "author": "Kevin Deng <sxzz@sxzz.moe>",
   "license": "MIT",
@@ -47,7 +47,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.26.0",
+      "version": "12.28.0",
       "onFail": "download"
     }
   },
@@ -64,11 +64,11 @@
   },
   "peerDependencies": {
     "@volar/typescript": "~2.4.0",
-    "@vue/language-core": "~3.2.0 || ~3.3.0",
-    "rolldown": "^1.2.0",
+    "@vue/language-core": "^3.2.0",
+    "rolldown": "^1.5.0",
     "tsrs": "*",
-    "typescript": "^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0",
-    "vue-tsc": "~3.2.0 || ~3.3.0"
+    "typescript": "^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0 || ~7.1.1-0",
+    "vue-tsc": "^3.2.0"
   },
   "peerDependenciesMeta": {
     "@volar/typescript": {

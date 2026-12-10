@@ -8,7 +8,7 @@ A Rolldown plugin that generates and bundles TypeScript declaration files.
 
 ## Install
 
-Requires Rolldown 1.2.0 or later and Node.js
+Requires Rolldown 1.5.0 or later and Node.js
 `^22.18.0 || ^24.11.0 || >=26.0.0`.
 
 ```bash
