@@ -17,6 +17,46 @@ import type { Plugin, ResolvedId } from 'rolldown'
 
 const debug = createDebug('rolldown-plugin-dts:resolver')
 
+export type DtsPathResolver = (
+  id: string,
+  importer: string,
+) => Promise<string | null>
+
+export function createDtsPathResolver({
+  cwd,
+  tsconfig,
+  tsconfigRaw,
+  resolver,
+}: Pick<
+  OptionsResolved,
+  'cwd' | 'tsconfig' | 'tsconfigRaw' | 'resolver'
+>): DtsPathResolver {
+  const baseDtsResolver = createResolver({
+    tsconfig,
+    resolveNodeModules: true,
+    ResolverFactory,
+  })
+
+  return async (id, importer) => {
+    let dtsPath: string | undefined | null
+    if (resolver === 'tsc') {
+      const { tscResolve } = await import('./tsc/resolver.ts')
+      dtsPath = tscResolve(
+        id,
+        importer,
+        cwd,
+        tsconfig,
+        tsconfigRaw,
+        // TODO reference
+      )
+    } else {
+      dtsPath = baseDtsResolver(id, importer)
+    }
+    debug('Using %s for dts import: %O -> %O', resolver, id, dtsPath)
+    return dtsPath ? path.normalize(dtsPath) : null
+  }
+}
+
 export function createDtsResolvePlugin({
   cwd,
   tsconfig,
@@ -46,10 +86,11 @@ export function createDtsResolvePlugin({
     )
   }
 
-  const baseDtsResolver = createResolver({
+  const resolveRawDtsPath = createDtsPathResolver({
+    cwd,
     tsconfig,
-    resolveNodeModules: true,
-    ResolverFactory,
+    tsconfigRaw,
+    resolver,
   })
   const moduleSideEffects = sideEffects ? true : null
 
@@ -138,25 +179,7 @@ export function createDtsResolvePlugin({
     importer: string,
     rolldownResolution: ResolvedId | null,
   ): Promise<string | null> {
-    let dtsPath: string | undefined | null
-    if (resolver === 'tsc') {
-      const { tscResolve } = await import('./tsc/resolver.ts')
-      dtsPath = tscResolve(
-        id,
-        importer,
-        cwd,
-        tsconfig,
-        tsconfigRaw,
-        // TODO reference
-      )
-    } else {
-      dtsPath = baseDtsResolver(id, importer)
-    }
-    debug('Using %s for dts import: %O -> %O', resolver, id, dtsPath)
-
-    if (dtsPath) {
-      dtsPath = path.normalize(dtsPath)
-    }
+    const dtsPath = await resolveRawDtsPath(id, importer)
 
     if (!dtsPath || !isSourceFile(dtsPath)) {
       if (

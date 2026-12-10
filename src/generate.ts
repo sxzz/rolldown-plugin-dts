@@ -31,6 +31,17 @@ export interface TsModule {
 /** dts filename -> ts module */
 export type DtsMap = Map<string, TsModule>
 
+export function createEntryMatcher(
+  entry: string[] | undefined,
+): ((file: string) => boolean) | undefined {
+  if (!entry) return undefined
+  const includes = entry.filter((p) => p[0] !== '!')
+  const ignores = entry.filter((p) => p[0] === '!').map((p) => p.slice(1))
+  return (file: string) =>
+    includes.some((p) => path.matchesGlob(file, p)) &&
+    ignores.every((p) => !path.matchesGlob(file, p))
+}
+
 export function createGeneratePlugin(
   options: Pick<
     OptionsResolved,
@@ -51,13 +62,7 @@ export function createGeneratePlugin(
   >,
 ): Plugin {
   const { entry, cwd, dtsOnly, languageContext, tsc, emitJs } = options
-  const entryIncludes = entry?.filter((p) => p[0] !== '!')
-  const entryIgnores = entry?.filter((p) => p[0] === '!').map((p) => p.slice(1))
-  const entryMatcher = entry
-    ? (file: string) =>
-        entryIncludes!.some((p) => path.matchesGlob(file, p)) &&
-        entryIgnores!.every((p) => !path.matchesGlob(file, p))
-    : undefined
+  const entryMatcher = createEntryMatcher(entry)
   const dtsMap: DtsMap = new Map<string, TsModule>()
 
   /**

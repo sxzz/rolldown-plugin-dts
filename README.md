@@ -57,6 +57,31 @@ export default defineConfig({
 })
 ```
 
+### Unbundled declarations
+
+With `bundle: false`, declarations are emitted directly per module without
+running the declaration-bundling pipeline. This is intended for unbundled builds
+(`output.preserveModules: true`), especially projects with many files:
+
+```ts
+export default defineConfig({
+  input: 'src/index.ts',
+  plugins: [dts({ bundle: false, generator: 'oxc' })],
+  output: {
+    dir: 'dist',
+    format: 'es',
+    preserveModules: true,
+    preserveModulesRoot: 'src',
+  },
+})
+```
+
+- Relative specifiers and `tsconfig` `paths` aliases are rewritten to match the
+  emitted output extensions (e.g. `.mjs` / `.cjs` / `.js`).
+- Local type-only modules referenced by emitted declarations are emitted
+  alongside them.
+- `cjsDefault` and `sideEffects` only apply when `bundle` is `true`.
+
 ## Generators
 
 | Generator | Use it for                                                       | Requirement                                 |
@@ -102,6 +127,7 @@ dts({
 | `tsc`             | Options for the built-in `tsc` generator.                                                                            | `{}`                    |
 | `entry`           | Glob or globs filtering which Rolldown entries emit declarations. Supports `!` negation and paths relative to `cwd`. | All Rolldown entries    |
 | `cwd`             | Base directory for config discovery, globs, and relative paths.                                                      | `process.cwd()`         |
+| `bundle`          | Bundle declarations through Rolldown. Set to `false` to emit declarations directly per module without bundling.      | `true`                  |
 | `dtsOnly`         | Build declarations only. See [Declaration-only builds](#declaration-only-builds).                                    | `false`                 |
 | `tsconfig`        | Config path; `true` discovers one and `false` disables loading.                                                      | Nearest `tsconfig.json` |
 | `tsconfigRaw`     | Raw config values merged over the loaded config.                                                                     | `{}`                    |

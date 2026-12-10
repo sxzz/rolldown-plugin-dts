@@ -9,6 +9,7 @@ import {
   type TscOptions,
 } from './options.ts'
 import { createDtsResolvePlugin } from './resolver.ts'
+import { createUnbundledDtsPlugin } from './unbundled.ts'
 import type { Plugin } from 'rolldown'
 
 const debug = createDebug('rolldown-plugin-dts:options')
@@ -17,6 +18,10 @@ export function dts(options: Options = {}): Plugin[] {
   debug('resolving dts options')
   const resolved = resolveOptions(options)
   debug('resolved dts options %o', resolved)
+
+  if (resolved.bundle === false) {
+    return [createUnbundledDtsPlugin(resolved)]
+  }
 
   return [
     resolved.dtsOnly && createDtsOnlyPlugin(resolved),
