@@ -585,6 +585,18 @@ describe('dts input', () => {
     expect(cjsWarning).toContain('Please mark this module as external')
   })
 
+  test('resolves the ESM types of a dual package', async () => {
+    const root = path.resolve(dirname, 'fixtures/dual-types-dep')
+
+    const { chunks } = await rolldownBuild(
+      [path.join(root, 'index.d.ts')],
+      [dts({ dtsOnly: true })],
+      { cwd: root },
+    )
+    expect(chunks[0].code).toContain("'esm'")
+    expect(chunks[0].code).not.toContain("'cjs'")
+  })
+
   test('preserves external CommonJS dts import types', async () => {
     const root = path.resolve(dirname, 'fixtures/cjs-dts-dep-external')
 

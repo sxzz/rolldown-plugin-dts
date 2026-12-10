@@ -46,7 +46,9 @@ export function createDtsResolvePlugin({
   }
 
   const dtsResolver = new ResolverFactory({
-    conditionNames: ['types', 'typings', 'import', 'require'],
+    // Without `require`, dual packages resolve to their ESM types: CommonJS
+    // types often use `export =`, which cannot be bundled.
+    conditionNames: ['types', 'typings', 'import'],
     tsconfig: tsconfig
       ? { configFile: tsconfig, references: 'auto' }
       : undefined,
