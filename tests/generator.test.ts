@@ -207,6 +207,28 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
     )
   })
 
+  test('warns when options of a generator that is not used are ignored', () => {
+    mockInstalled([7, false])
+    const log = logger()
+    resolveOptions({
+      tsconfig: TSCONFIG,
+      tsrs: { runExternalCode: true },
+      logger: log,
+    })
+    expect(log.warn).toHaveBeenCalledWith(
+      "The `tsrs` options are ignored because the `tsgo` generator is used. Set `generator: 'tsrs'` to apply them.",
+    )
+
+    const quiet = logger()
+    resolveOptions({
+      tsconfig: TSCONFIG,
+      generator: 'oxc',
+      tsgo: {},
+      logger: quiet,
+    })
+    expect(quiet.warn).not.toHaveBeenCalled()
+  })
+
   test('does not support custom languages', () => {
     mockInstalled([7, false])
     expect(() =>

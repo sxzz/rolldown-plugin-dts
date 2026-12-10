@@ -504,6 +504,11 @@ export function resolveOptions({
   const languageContext = new LanguageContext(customLanguages)
   const isUsingVolar = !!vueOptions || languageContext.isUsingVolar()
 
+  const passedGeneratorOptions = (
+    Object.entries({ oxc, tsgo, tsrs }) as [string, object | undefined][]
+  )
+    .filter(([, value]) => value && Object.keys(value).length)
+    .map(([name]) => name)
   oxc ||= {}
   tsgo ||= {}
   const defaultTsgoModuleUrl = getDefaultTsgoModuleUrl()
@@ -531,6 +536,15 @@ export function resolveOptions({
         isLegacyTsgo(defaultTsgoModuleUrl)
           ? 'tsgo'
           : 'tsc'
+    }
+  }
+
+  if (typeof generator === 'string') {
+    for (const name of passedGeneratorOptions) {
+      if (name === generator) continue
+      logger.warn(
+        `The \`${name}\` options are ignored because the \`${generator}\` generator is used. Set \`generator: '${name}'\` to apply them.`,
+      )
     }
   }
 
