@@ -94,6 +94,30 @@ test('resolve dts', async () => {
   expect(snapshot).matchSnapshot()
 })
 
+test('resolve dts keeps the package type of source files', async () => {
+  const root = path.resolve(dirname, 'fixtures/source-package-type')
+  const loaded = Promise.withResolvers<void>()
+  const { chunks } = await rolldownBuild(path.join(root, 'index.ts'), [
+    dts({ cwd: root }),
+    {
+      name: 'declaration-first',
+      load(id) {
+        if (path.normalize(id) === path.join(root, 'a.ts')) loaded.resolve()
+      },
+      async transform(_code, id) {
+        if (path.normalize(id) === path.join(root, 'b.ts')) await loaded.promise
+      },
+    },
+  ])
+  const js = chunks.find(
+    (chunk) => chunk.type === 'chunk' && chunk.fileName === 'index.js',
+  )
+  if (!js || js.type !== 'chunk') throw new Error('Missing index.js output')
+  const url = `data:text/javascript,${encodeURIComponent(js.code)}`
+  const { value } = await import(/* @vite-ignore */ url)
+  expect(value).toEqual({ __esModule: true, default: 'default-field' })
+})
+
 describe('resolve paths', () => {
   test.each(['oxc', 'tsc'] as const)('resolver: %s', async (resolver) => {
     const root = path.resolve(dirname, 'fixtures/paths')

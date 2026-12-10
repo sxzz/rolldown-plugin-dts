@@ -125,7 +125,14 @@ export function createDtsResolvePlugin({
           debug('Resolving dts import to source file:', id)
           // It's a .ts / custom language source file, so we load it to ensure its .d.ts is generated,
           // then redirect the import to the future .d.ts path
-          await this.load({ id: dtsResolution })
+          await this.load(
+            rolldownResolution?.id === dtsResolution
+              ? {
+                  id: dtsResolution,
+                  packageJsonPath: rolldownResolution.packageJsonPath,
+                }
+              : { id: dtsResolution },
+          )
           return {
             id: filename_to_dts(dtsResolution, languageContext),
             moduleSideEffects,
