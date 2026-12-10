@@ -504,19 +504,7 @@ export function resolveOptions({
   const languageContext = new LanguageContext(customLanguages)
   const isUsingVolar = !!vueOptions || languageContext.isUsingVolar()
 
-  const passedGeneratorOptions = (
-    Object.entries({ oxc, tsgo, tsrs }) as [string, object | undefined][]
-  )
-    .filter(([, value]) => value && Object.keys(value).length)
-    .map(([name]) => name)
-  oxc ||= {}
-  tsgo ||= {}
   const defaultTsgoModuleUrl = getDefaultTsgoModuleUrl()
-  tsgo.moduleUrl ??= defaultTsgoModuleUrl
-  tsgo.vfs ??= false
-  tsrs ||= {}
-  tsrs.moduleUrl ??= getDefaultTsgoModuleUrl('tsrs')
-  tsrs.vfs ??= false
 
   if (isUsingVolar) {
     if (generator && generator !== 'tsc') {
@@ -537,16 +525,23 @@ export function resolveOptions({
           ? 'tsgo'
           : 'tsc'
     }
-  }
 
-  if (typeof generator === 'string') {
-    for (const name of passedGeneratorOptions) {
-      if (name === generator) continue
+    for (const [name, options] of Object.entries({ oxc, tsgo, tsrs })) {
+      if (name === generator || !options || !Object.keys(options).length)
+        continue
       logger.warn(
-        `The \`${name}\` options are ignored because the \`${generator}\` generator is used. Set \`generator: '${name}'\` to apply them.`,
+        `The \`${name}\` options are ignored because the inferred generator is \`${generator}\`. Set \`generator: '${name}'\` to apply them, or \`generator: '${generator}'\` to silence this warning.`,
       )
     }
   }
+
+  oxc ||= {}
+  tsgo ||= {}
+  tsgo.moduleUrl ??= defaultTsgoModuleUrl
+  tsgo.vfs ??= false
+  tsrs ||= {}
+  tsrs.moduleUrl ??= getDefaultTsgoModuleUrl('tsrs')
+  tsrs.vfs ??= false
 
   if (typecheck && generator === 'oxc') {
     throw new Error(

@@ -207,7 +207,7 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
     )
   })
 
-  test('warns when options of a generator that is not used are ignored', () => {
+  test('warns when options of a generator that is not inferred are ignored', () => {
     mockInstalled([7, false])
     const log = logger()
     resolveOptions({
@@ -216,17 +216,23 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
       logger: log,
     })
     expect(log.warn).toHaveBeenCalledWith(
-      "The `tsrs` options are ignored because the `tsgo` generator is used. Set `generator: 'tsrs'` to apply them.",
+      "The `tsrs` options are ignored because the inferred generator is `tsgo`. Set `generator: 'tsrs'` to apply them, or `generator: 'tsgo'` to silence this warning.",
     )
 
-    const quiet = logger()
+    const empty = logger()
+    resolveOptions({ tsconfig: TSCONFIG, tsrs: {}, logger: empty })
+    expect(empty.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('are ignored'),
+    )
+
+    const explicit = logger()
     resolveOptions({
       tsconfig: TSCONFIG,
       generator: 'oxc',
-      tsgo: {},
-      logger: quiet,
+      tsgo: { vfs: true },
+      logger: explicit,
     })
-    expect(quiet.warn).not.toHaveBeenCalled()
+    expect(explicit.warn).not.toHaveBeenCalled()
   })
 
   test('does not support custom languages', () => {
