@@ -1259,7 +1259,7 @@ describe('rolldown runtime chunk', () => {
 
   test('kept when used by js chunks', async () => {
     const { chunks } = await rolldownBuild(
-      path.resolve(dirname, 'fixtures/source-map/index.ts'),
+      path.resolve(dirname, 'fixtures/runtime-js/index.ts'),
       [dts()],
       {},
       { preserveModules: true },
