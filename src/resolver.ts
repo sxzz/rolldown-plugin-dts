@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { createResolver } from 'dts-resolver'
 import { createDebug } from 'obug'
 import { ResolverFactory } from 'rolldown/experimental'
 import { importerId, include } from 'rolldown/filter'
@@ -46,10 +45,13 @@ export function createDtsResolvePlugin({
     )
   }
 
-  const baseDtsResolver = createResolver({
-    tsconfig,
-    resolveNodeModules: true,
-    ResolverFactory,
+  const dtsResolver = new ResolverFactory({
+    // Without `require`, dual packages resolve to their ESM types: CommonJS
+    // types often use `export =`, which cannot be bundled.
+    conditionNames: ['types', 'typings', 'import'],
+    tsconfig: tsconfig
+      ? { configFile: tsconfig, references: 'auto' }
+      : undefined,
   })
   const moduleSideEffects = sideEffects ? true : null
 
@@ -150,7 +152,7 @@ export function createDtsResolvePlugin({
         // TODO reference
       )
     } else {
-      dtsPath = baseDtsResolver(id, importer)
+      dtsPath = dtsResolver.resolveDtsSync(importer, id).path
     }
     debug('Using %s for dts import: %O -> %O', resolver, id, dtsPath)
 
