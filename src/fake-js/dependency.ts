@@ -90,6 +90,176 @@ export function collectNamespaceMembers(node: t.Node): string[] {
   }
 }
 
+/** Aliases bound inside a namespace must not become references to module imports. */
+export function collectLocalImportEquals(
+  program: t.Program,
+): WeakSet<t.TSImportEqualsDeclaration> {
+  const members = new Map<string, Set<string>>()
+  const privateNamespaces = new WeakMap<t.TSModuleDeclaration, string>()
+  let blockIndex = 0
+  const path: string[] = []
+  const scopes: Set<string>[] = []
+  const depths: number[] = []
+  const pending: {
+    node: t.TSImportEqualsDeclaration
+    scopes: Set<string>[]
+  }[] = []
+
+  walk(program, {
+    enter(node) {
+      if (node.type === 'TSModuleDeclaration') {
+        const parts =
+          node.kind === 'global' ? ['#global'] : namespaceParts(node.id)
+        parts[0] = privateNamespaces.get(node) ?? parts[0]!
+        const block = blockIndex++
+        depths.push(parts.length)
+        for (const [index, part] of parts.entries()) {
+          if (index > 0) {
+            scopes.at(-1)!.add(part)
+            scopes.at(-2)!.add(part)
+          }
+          path.push(part)
+          const key = path.join('.')
+          let names = members.get(key)
+          if (!names) members.set(key, (names = new Set()))
+          // Imports without export remain private to this namespace block.
+          scopes.push(new Set(), names)
+        }
+        const local = scopes.at(-2)!
+        const shared = scopes.at(-1)!
+        if (node.body?.type === 'TSModuleBlock') {
+          const statements = node.body.body
+          const hasExportList = statements.some(
+            (statement) =>
+              statement.type === 'ExportNamedDeclaration' &&
+              !statement.declaration,
+          )
+          const exportedNames = new Set<string>()
+          for (const statement of statements) {
+            if (
+              statement.type !== 'ExportNamedDeclaration' ||
+              statement.exportKind === 'type'
+            )
+              continue
+            for (const specifier of statement.specifiers) {
+              if (
+                specifier.type === 'ExportSpecifier' &&
+                specifier.exportKind !== 'type' &&
+                specifier.local.type === 'Identifier' &&
+                specifier.local.name ===
+                  (is.StringLiteral(specifier.exported)
+                    ? specifier.exported.value
+                    : specifier.exported.name)
+              ) {
+                exportedNames.add(specifier.local.name)
+              }
+            }
+          }
+          for (const statement of statements) {
+            const declaration =
+              statement.type === 'ExportNamedDeclaration'
+                ? statement.declaration
+                : statement
+            if (declaration?.type === 'ImportDeclaration') {
+              for (const specifier of declaration.specifiers) {
+                local.add(specifier.local.name)
+              }
+              continue
+            }
+            // Type aliases and interfaces do not bind the namespace space.
+            if (
+              !declaration ||
+              !is.oneOf(declaration, [
+                'TSEnumDeclaration',
+                'TSModuleDeclaration',
+                'TSImportEqualsDeclaration',
+              ])
+            )
+              continue
+            if (is.StringLiteral(declaration.id)) continue
+            const root = getIdFromTSEntityName(declaration.id)
+            if (root.type !== 'Identifier') continue
+            local.add(root.name)
+            if (
+              statement.type === 'ExportNamedDeclaration' ||
+              (declaration.type !== 'TSImportEqualsDeclaration' &&
+                !hasExportList)
+            ) {
+              shared.add(root.name)
+            } else if (
+              declaration.type === 'TSModuleDeclaration' &&
+              !exportedNames.has(root.name)
+            ) {
+              // Private child namespaces merge only within the enclosing block.
+              privateNamespaces.set(declaration, `#block:${block}:${root.name}`)
+            }
+          }
+          for (const statement of statements) {
+            if (
+              statement.type !== 'ExportNamedDeclaration' ||
+              statement.exportKind === 'type'
+            )
+              continue
+            for (const specifier of statement.specifiers) {
+              if (
+                specifier.type === 'ExportSpecifier' &&
+                specifier.exportKind !== 'type' &&
+                specifier.local.type === 'Identifier' &&
+                local.has(specifier.local.name)
+              ) {
+                shared.add(
+                  is.StringLiteral(specifier.exported)
+                    ? specifier.exported.value
+                    : specifier.exported.name,
+                )
+              }
+            }
+          }
+        }
+      } else if (
+        node.type === 'TSImportEqualsDeclaration' &&
+        node.moduleReference.type !== 'TSExternalModuleReference'
+      ) {
+        pending.push({ node, scopes: [...scopes] })
+      }
+    },
+    leave(node) {
+      if (node.type !== 'TSModuleDeclaration') {
+        return
+      }
+
+      const count = depths.pop()!
+      path.length -= count
+      scopes.length -= count * 2
+    },
+  })
+
+  const local = new WeakSet<t.TSImportEqualsDeclaration>()
+  for (const { node, scopes } of pending) {
+    if (node.moduleReference.type === 'TSExternalModuleReference') continue
+    const root = getIdFromTSEntityName(node.moduleReference)
+    if (
+      root.type === 'Identifier' &&
+      scopes.some((names) => names.has(root.name))
+    ) {
+      local.add(node)
+    }
+  }
+  return local
+}
+
+function namespaceParts(id: t.TSModuleDeclaration['id']): string[] {
+  if (id.type === 'TSQualifiedName') {
+    return [
+      ...namespaceParts(id.left as t.TSModuleDeclaration['id']),
+      id.right.name,
+    ]
+  }
+  return [
+    is.StringLiteral(id) ? `#module:${JSON.stringify(id.value)}` : id.name,
+  ]
+}
+
 export async function collectDependencies(
   context: TransformPluginContext,
   node: t.Node,
@@ -97,6 +267,7 @@ export async function collectDependencies(
   namespaceStmts: NamespaceMap,
   children: Set<t.Node>,
   identifierMap: Record<string, number>,
+  localImportEquals: WeakSet<t.TSImportEqualsDeclaration>,
 ): Promise<Dep[]> {
   const bundledImports = await resolveImportTypes(context, node, importer)
   const deps = new Set<Dep>()
@@ -170,6 +341,18 @@ export async function collectDependencies(
         }
       } else {
         switch (node.type) {
+          case 'TSImportEqualsDeclaration': {
+            if (
+              node.moduleReference.type !== 'TSExternalModuleReference' &&
+              !localImportEquals.has(node)
+            ) {
+              // Unlike enums, classes and type-only declarations cannot be the
+              // bare RHS of an import-equals alias. Keep qualified targets as
+              // members of the bundled namespace rather than flattening them.
+              addDependency(getIdFromTSEntityName(node.moduleReference))
+            }
+            break
+          }
           case 'TSTypeReference': {
             addDependency(TSEntityNameToRuntime(node.typeName))
             break
@@ -185,6 +368,7 @@ export async function collectDependencies(
                 'TSTypeQuery',
                 'TSQualifiedName',
                 'TSImportType',
+                'TSImportEqualsDeclaration',
               ])
             )
               break
