@@ -409,19 +409,50 @@ export function resolveAllModuleExports(
     }
   }
 
-  // A re-export of a name its source never exports, e.g. in a cycle, gets the
-  // type-only-ness of its own syntax, which may then propagate further.
-  let fellBack = true
-  while (fellBack) {
+  // A re-export of a name its source never exports, e.g. one that comes from
+  // `export * from 'external'`, gets the type-only-ness of its own syntax,
+  // which then propagates further. A re-export forwarding another one that
+  // still waits for this fallback, directly or through `export *`, waits as
+  // well, so that it takes the fallback's value instead of its own. Only a
+  // cycle falls back at once.
+  for (;;) {
     propagate()
-    fellBack = false
+
+    const unresolved: [Map<string, boolean>, ReExportInfo][] = []
+    const waiting = new Set<string>()
     for (const [id, info] of moduleExportsMap) {
       const exports = exportsByModule.get(id)!
       for (const reExport of info.reExports) {
         if (exports.has(reExport.exported)) continue
-        exports.set(reExport.exported, reExport.typeOnly)
-        fellBack = true
+        unresolved.push([exports, reExport])
+        waiting.add(`${id}\0${reExport.exported}`)
       }
+    }
+    if (!unresolved.length) break
+
+    // whether a module may still get the name from a fallback, directly or
+    // through its `export *`
+    const isWaiting = (
+      id: string,
+      name: string,
+      seen = new Set<string>(),
+    ): boolean => {
+      const key = `${id}\0${name}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      if (waiting.has(key)) return true
+      if (name === 'default') return false
+      return !!moduleExportsMap
+        .get(id)
+        ?.exportAlls.some(
+          ({ source }) => !!source && isWaiting(source, name, seen),
+        )
+    }
+    const ready = unresolved.filter(
+      ([, { source, local }]) => !source || !isWaiting(source, local),
+    )
+    for (const [exports, reExport] of ready.length ? ready : unresolved) {
+      exports.set(reExport.exported, reExport.typeOnly)
     }
   }
 
