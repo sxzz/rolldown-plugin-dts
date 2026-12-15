@@ -105,22 +105,24 @@ export class TsgoGenerator implements Generator {
 
     if (this.options.typecheck) this.assertNoCheckDisabled()
 
+    // Mapper setup and transform errors can otherwise produce empty declarations.
+    // Ask TypeScript whether mappers are configured: one whose extensions
+    // could not be resolved adds none to the language context.
+    const project = this.snapshot.getConfiguredProject(tsconfig)
+    const raw = project?.parsedCommandLine.raw as
+      { contentMappers?: unknown[] } | undefined
     // eslint-disable-next-line unicorn/prefer-early-return
-    if (this.options.languageContext.contentMapperExtensions.length) {
-      // Mapper setup and transform errors can otherwise produce empty declarations.
-      const project = this.snapshot.getConfiguredProject(tsconfig)
-      if (project) {
-        const diagnostics = (
-          await Promise.all([
-            project.program.getConfigFileParsingDiagnostics(),
-            project.program.getSyntacticDiagnostics(),
-          ])
-        )
-          .flat()
-          .filter(isMapperDiagnostic)
-        if (diagnostics.length) {
-          throw new Error(this.formatDiagnostics(diagnostics))
-        }
+    if (project && raw?.contentMappers?.length) {
+      const diagnostics = (
+        await Promise.all([
+          project.program.getConfigFileParsingDiagnostics(),
+          project.program.getSyntacticDiagnostics(),
+        ])
+      )
+        .flat()
+        .filter(isMapperDiagnostic)
+      if (diagnostics.length) {
+        throw new Error(this.formatDiagnostics(diagnostics))
       }
     }
   }
@@ -423,7 +425,8 @@ function isMapperDiagnostic({ source, code }: Diagnostic): boolean {
     (code >= 18075 && code <= 18079) ||
     (code >= 18081 && code <= 18083) ||
     code === 18099 ||
-    (code >= 18118 && code <= 18123)
+    (code >= 18118 && code <= 18123) ||
+    code === 18141
   )
 }
 
