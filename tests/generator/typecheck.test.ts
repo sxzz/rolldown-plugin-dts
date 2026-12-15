@@ -6,7 +6,7 @@ import { dts, type Options } from '../../src/index.ts'
 import { fixture, rolldownBuild } from '../utils.ts'
 import type { Plugin } from 'rolldown'
 
-const root: string = fixture('typecheck/basic')
+const root: string = fixture('generator/typecheck/basic')
 const entry: string = path.join(root, 'index.ts')
 const tsconfig: string = path.join(root, 'tsconfig.json')
 
@@ -104,7 +104,7 @@ test('tsc eager type-checks the whole program', async () => {
 })
 
 test('tsc eager reports declaration errors', async () => {
-  const root = fixture('typecheck/declaration')
+  const root = fixture('generator/typecheck/declaration')
   // The error is in a file of the program that emits no declaration.
   await expect(
     rolldownBuild(path.join(root, 'entry.ts'), [
@@ -245,7 +245,7 @@ test.each<[string, Options]>([
   ['tsgo', { generator: 'tsgo', tsgo }],
   ['tsrs', { generator: 'tsrs', tsrs }],
 ])('%s reports declaration errors', async (_, options) => {
-  const root = fixture('typecheck/declaration')
+  const root = fixture('generator/typecheck/declaration')
   // The error is in a file of the program that emits no declaration.
   await expect(
     rolldownBuild(path.join(root, 'entry.ts'), [

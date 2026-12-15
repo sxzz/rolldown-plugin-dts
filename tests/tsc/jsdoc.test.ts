@@ -6,7 +6,7 @@ import { fixture, rolldownBuild } from '../utils.ts'
 describe('tsc', () => {
   test('jsdoc', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('tsc/jsdoc.ts'),
+      fixture('tsc/jsdoc/jsdoc.ts'),
       [dts({ generator: 'tsc' })],
       { external: ['rolldown'] },
     )
@@ -14,14 +14,15 @@ describe('tsc', () => {
   })
 
   test('jsdoc members', async () => {
-    const { snapshot } = await rolldownBuild(fixture('tsc/jsdoc-members.ts'), [
-      dts({ generator: 'tsc' }),
-    ])
+    const { snapshot } = await rolldownBuild(
+      fixture('tsc/jsdoc/jsdoc-members.ts'),
+      [dts({ generator: 'tsc' })],
+    )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('jsdoc in js', async () => {
-    const root = fixture('tsc/jsdoc-js')
+    const root = fixture('tsc/jsdoc/jsdoc-js')
     const { snapshot } = await rolldownBuild(path.resolve(root, 'main.js'), [
       dts({
         tsconfig: path.resolve(root, 'tsconfig.json'),

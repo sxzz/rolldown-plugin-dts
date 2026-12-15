@@ -8,7 +8,7 @@ import { LanguageContext } from './custom-language.ts'
 import { TsgoGenerator } from './generator/tsgo.ts'
 import { loadTsgoApi, loadTsgoFileSystem } from './tsgo.ts'
 
-const root = fixture('tsgo/vfs')
+const root = fixture('generator/tsgo/vfs')
 const moduleUrl = import.meta.resolve('typescript-next')
 const tsconfig = path.join(root, 'tsconfig.json')
 

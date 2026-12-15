@@ -4,7 +4,7 @@ import { fixture, rolldownBuild } from '../utils.ts'
 
 test('isolated declaration error', async () => {
   const error = await rolldownBuild(
-    fixture('generator/isolated-decl-error.ts'),
+    fixture('generator/oxc/isolated-decl-error.ts'),
     [
       dts({
         dtsOnly: true,

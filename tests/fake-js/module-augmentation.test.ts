@@ -65,7 +65,7 @@ async function typecheckConsumer(
 
 describe('module augmentation', () => {
   test('targets the same chunk', async () => {
-    const root = fixture('module-augmentation/issue')
+    const root = fixture('fake-js/module-augmentation/issue')
     const { chunks, snapshot, warnings } = await build(
       path.join(root, 'index.ts'),
       { tsconfig: path.join(root, 'tsconfig.json') },
@@ -85,9 +85,9 @@ export const values: [string, string, number] = [foo.foo, foo.bar, foo.baz]
   })
 
   const multiInput = {
-    index: fixture('module-augmentation/multi/index.ts'),
-    'plugins/a': fixture('module-augmentation/multi/plugins/a.ts'),
-    'plugins/b': fixture('module-augmentation/multi/plugins/b.ts'),
+    index: fixture('fake-js/module-augmentation/multi/index.ts'),
+    'plugins/a': fixture('fake-js/module-augmentation/multi/plugins/a.ts'),
+    'plugins/b': fixture('fake-js/module-augmentation/multi/plugins/b.ts'),
   }
   const multiConsumer = `
 import { define } from './dist/index.js'
@@ -128,7 +128,7 @@ export const options = pluginB(pluginA(define({ base: true, a: true, b: true }))
   )
 
   test('does not target an entry exporting another declaration of the name', async () => {
-    const root = fixture('module-augmentation/origin')
+    const root = fixture('fake-js/module-augmentation/origin')
     const { snapshot, warnings } = await build({
       index: path.join(root, 'index.ts'),
       plugin: path.join(root, 'plugin.ts'),
@@ -161,7 +161,7 @@ export const options = pluginB(pluginA(define({ base: true, a: true, b: true }))
 
   test('targets a package bundled from node_modules', async () => {
     const { chunks, snapshot, warnings } = await build(
-      fixture('module-augmentation/pkg/index.ts'),
+      fixture('fake-js/module-augmentation/pkg/index.ts'),
     )
     expect(warnings).toEqual([])
     expect(snapshot).toMatchSnapshot()
@@ -178,7 +178,7 @@ export const devtools: number = mutators['aug-pkg/devtools'].devtools
   })
 
   describe('shared chunk binding the augmented name twice', () => {
-    const root = fixture('module-augmentation/conflict')
+    const root = fixture('fake-js/module-augmentation/conflict')
     const input = { a: path.join(root, 'a.ts'), b: path.join(root, 'b.ts') }
 
     test('minifyInternalExports: true', async () => {
@@ -219,7 +219,7 @@ export const two: Parameters<typeof a>[1] = { two: '', a: 1 }
   })
 
   test('shared chunk exporting another declaration under the augmented name', async () => {
-    const root = fixture('module-augmentation/alias')
+    const root = fixture('fake-js/module-augmentation/alias')
     const { chunks, snapshot, warnings } = await build(
       { a: path.join(root, 'a.ts'), b: path.join(root, 'b.ts') },
       {},
@@ -246,7 +246,7 @@ export const foo: Parameters<typeof a>[0] = { foo: '', a: '' }
 
   test('rejects augmenting a package bundled from node_modules', async () => {
     await expect(
-      build(fixture('module-augmentation/pkg/inlined.ts')),
+      build(fixture('fake-js/module-augmentation/pkg/inlined.ts')),
     ).rejects.toThrow(
       /`declare module "aug-pkg\/vanilla"` in .+ augments a package that is bundled into the output .+ Mark the package as external\./,
     )
@@ -254,14 +254,14 @@ export const foo: Parameters<typeof a>[0] = { foo: '', a: '' }
 
   test('keeps augmenting a package that is not bundled', async () => {
     const { snapshot, warnings } = await build(
-      fixture('module-augmentation/pkg/not-bundled.ts'),
+      fixture('fake-js/module-augmentation/pkg/not-bundled.ts'),
     )
     expect(warnings).toEqual([])
     expect(snapshot).toContain('declare module "aug-pkg/vanilla"')
   })
 
   test('keeps augmentations that cannot be redirected', async () => {
-    const root = fixture('module-augmentation/kept')
+    const root = fixture('fake-js/module-augmentation/kept')
     const { snapshot, warnings } = await build(path.join(root, 'index.ts'))
     expect(snapshot).toMatchSnapshot()
 
@@ -278,7 +278,7 @@ export const foo: Parameters<typeof a>[0] = { foo: '', a: '' }
   })
 
   test('keeps augmentations of renamed shared chunk exports', async () => {
-    const root = fixture('module-augmentation/shared')
+    const root = fixture('fake-js/module-augmentation/shared')
     const input = {
       a: path.join(root, 'a.ts'),
       b: path.join(root, 'b.ts'),

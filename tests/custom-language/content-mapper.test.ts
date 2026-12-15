@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
 import { findSourceMapChunk, fixture, rolldownBuild } from '../utils.ts'
 
-const fixtureDir = fixture('content-mapper')
+const fixtureDir = fixture('custom-language/content-mapper/basic')
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'dts-content-mapper-')),
 )

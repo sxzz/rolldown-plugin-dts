@@ -13,8 +13,8 @@ import {
 } from '../utils.ts'
 
 const tempDir = path.join(import.meta.dirname, '../temp')
-const input = fixture('source-map/basic/index.ts')
-const tsconfig = fixture('source-map/basic/tsconfig.json')
+const input = fixture('generate/source-map/basic/index.ts')
+const tsconfig = fixture('generate/source-map/basic/tsconfig.json')
 const tsgoModuleUrl = import.meta.resolve('typescript-next')
 
 beforeAll(async () => {
@@ -29,8 +29,8 @@ function validateSourceMap(sourcemap: string) {
   expect(consumer.file).toBe('index.d.ts')
   expect(consumer.sourcesContent).toBeUndefined()
   expect(consumer.sources).toEqual([
-    '../../fixtures/source-map/basic/mod.ts',
-    '../../fixtures/source-map/basic/index.ts',
+    '../../fixtures/generate/source-map/basic/mod.ts',
+    '../../fixtures/generate/source-map/basic/index.ts',
   ])
   const mappings: any[] = []
   consumer.eachMapping((mapping) => {
@@ -120,7 +120,9 @@ test.each([true, false])(
           tsgo: { moduleUrl: tsgoModuleUrl },
           tsconfig: declarationMap
             ? tsconfig
-            : fixture('source-map/basic/tsconfig-no-declaration-map.json'),
+            : fixture(
+                'generate/source-map/basic/tsconfig-no-declaration-map.json',
+              ),
           sourcemap: true,
           dtsOnly: true,
           logger: createLogger(),
@@ -147,7 +149,7 @@ test.each([true, false])(
 
 // https://github.com/rolldown/tsdown/issues/426
 describe('default export binding', () => {
-  const root = fixture('source-map/default-export')
+  const root = fixture('generate/source-map/default-export')
   const generators = {
     tsc: { generator: 'tsc', tsc: { newContext: true } },
     tsgo: { generator: 'tsgo', tsgo: { moduleUrl: tsgoModuleUrl } },
@@ -230,7 +232,7 @@ describe('default export binding', () => {
 // https://github.com/rolldown/tsdown/issues/975
 test('empty dts chunk does not break output sourcemap', async () => {
   await rolldownBuild(
-    fixture('source-map/empty-chunk/index.ts'),
+    fixture('generate/source-map/empty-chunk/index.ts'),
     [dts()],
     {},
     { sourcemap: true, preserveModules: true },

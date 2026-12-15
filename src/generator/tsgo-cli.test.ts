@@ -8,7 +8,7 @@ import { LanguageContext } from '../custom-language.ts'
 import { TsgoCliGenerator } from './tsgo-cli.ts'
 
 test('tsgo CLI does not emit next to sources outside the tsconfig directory', async () => {
-  const fixtureDir = fixture('tsgo/outside-root')
+  const fixtureDir = fixture('generator/tsgo/outside-root')
   const source = path.join(fixtureDir, 'shared/greet.ts')
   const strayDts = path.join(fixtureDir, 'shared/greet.d.ts')
   const cli = new TsgoCliGenerator({
@@ -30,7 +30,7 @@ test('tsgo CLI does not emit next to sources outside the tsconfig directory', as
 })
 
 test('tsgo CLI fails on type errors with `typecheck`', async () => {
-  const fixtureDir = fixture('typecheck/basic')
+  const fixtureDir = fixture('generator/typecheck/basic')
   const options = {
     tsgoPath: getTsgoPath(),
     tsconfig: path.join(fixtureDir, 'tsconfig.json'),

@@ -18,7 +18,7 @@ export declare class Cls {
 }
 export {};
 // basic.js
-// tests/fixtures/common/basic.ts
+// tests/fixtures/fake-js/declarations/basic.ts
 const foo = 42;
 function fn(arg0, opt) {}
 let Enum = /* @__PURE__ */ function(Enum) {
@@ -37,7 +37,7 @@ export { Cls, Enum, fn, foo };
 
 exports[`cjs exports 1`] = `
 "// cjs-exports.js
-// tests/fixtures/declarations/cjs-exports.ts
+// tests/fixtures/fake-js/declarations/cjs-exports.ts
 var cjs_exports_default = 42;
 module.exports = cjs_exports_default;
 "
@@ -269,7 +269,7 @@ import { JSX } from "solid-js";
 export declare function createComponent(): JSX.HTMLAttributes<HTMLElement>;
 // tsx.js
 import { jsx } from "react/jsx-runtime";
-// tests/fixtures/declarations/tsx.tsx
+// tests/fixtures/fake-js/declarations/tsx.tsx
 function createComponent() {
 	return /* @__PURE__ */ jsx("div", {});
 }

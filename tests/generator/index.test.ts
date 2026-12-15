@@ -30,9 +30,10 @@ test('custom generator', async () => {
     },
   }
 
-  const { snapshot } = await rolldownBuild(fixture('common/basic.ts'), [
-    dts({ generator, tsconfig: false, dtsOnly: true }),
-  ])
+  const { snapshot } = await rolldownBuild(
+    fixture('fake-js/declarations/basic.ts'),
+    [dts({ generator, tsconfig: false, dtsOnly: true })],
+  )
 
   expect(snapshot).toContain('declare const custom: true')
   expect(calls).toStrictEqual([

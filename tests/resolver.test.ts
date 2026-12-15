@@ -5,7 +5,7 @@ import { fixture, rolldownBuild } from './utils.ts'
 
 test('resolve dependencies', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('resolve/resolve-dep.ts'),
+    fixture('resolver/resolve-dep.ts'),
     [
       dts({
         generator: 'oxc',
@@ -20,14 +20,14 @@ test('resolve dependencies', async () => {
 
 test('resolve dts', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('resolve/resolve-dts/index.ts'),
+    fixture('resolver/resolve-dts/index.ts'),
     [dts()],
   )
   expect(snapshot).matchSnapshot()
 })
 
 test('resolve dts keeps the package type of source files', async () => {
-  const root = fixture('resolve/source-package-type')
+  const root = fixture('resolver/source-package-type')
   const loaded = Promise.withResolvers<void>()
   const { chunks } = await rolldownBuild(path.join(root, 'index.ts'), [
     dts({ cwd: root }),
@@ -52,7 +52,7 @@ test('resolve dts keeps the package type of source files', async () => {
 
 describe('resolve paths', () => {
   test.each(['oxc', 'tsc'] as const)('resolver: %s', async (resolver) => {
-    const root = fixture('resolve/paths')
+    const root = fixture('resolver/paths')
     const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
       dts({
         generator: 'oxc',
@@ -66,7 +66,7 @@ describe('resolve paths', () => {
 })
 
 test('keeps untyped JS dependencies external with emitJs', async () => {
-  const root = fixture('resolve/emit-js-untyped-dep')
+  const root = fixture('resolver/emit-js-untyped-dep')
 
   const { chunks } = await rolldownBuild(
     [path.join(root, 'index.ts')],
@@ -78,7 +78,7 @@ test('keeps untyped JS dependencies external with emitJs', async () => {
 
 test('should error when file import cannot be found', async () => {
   await expect(() =>
-    rolldownBuild(fixture('resolve/unresolved-import/ts.ts'), [
+    rolldownBuild(fixture('resolver/unresolved-import/ts.ts'), [
       dts({
         dtsOnly: true,
       }),
@@ -88,7 +88,7 @@ test('should error when file import cannot be found', async () => {
 
 // https://github.com/sxzz/rolldown-plugin-dts/issues/136
 test('css.ts files', async () => {
-  const root = fixture('resolve/css-ts')
+  const root = fixture('resolver/css-ts')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
     dts({ dtsOnly: true }),
   ])
@@ -97,7 +97,7 @@ test('css.ts files', async () => {
 
 // https://github.com/rolldown/tsdown/issues/170
 test('real css imports are externalized', async () => {
-  const root = fixture('resolve/css-real')
+  const root = fixture('resolver/css-real')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
     dts({ dtsOnly: true }),
   ])
@@ -106,7 +106,7 @@ test('real css imports are externalized', async () => {
 })
 
 test('scss imports are externalized', async () => {
-  const root = fixture('resolve/css-scss')
+  const root = fixture('resolver/css-scss')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
     dts({ dtsOnly: true }),
   ])
@@ -116,7 +116,7 @@ test('scss imports are externalized', async () => {
 
 describe('dts input', () => {
   test('resolves the ESM types of a dual package', async () => {
-    const root = fixture('dts-input/dual-types-dep')
+    const root = fixture('resolver/dual-types-dep')
 
     const { chunks } = await rolldownBuild(
       [path.join(root, 'index.d.ts')],

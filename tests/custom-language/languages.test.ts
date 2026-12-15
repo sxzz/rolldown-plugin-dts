@@ -18,7 +18,7 @@ describe('volar', () => {
     const tsMacro = createTsMacroLanguage()
 
     test('ts-macro w/ ts-compiler', async () => {
-      const root = fixture('custom-language/ts-macro')
+      const root = fixture('custom-language/languages/ts-macro')
       const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
         dts({
           dtsOnly: true,
@@ -30,7 +30,7 @@ describe('volar', () => {
     })
 
     test('vue-sfc w/ ts-macro w/ ts-compiler', async () => {
-      const root = fixture('custom-language/vue-sfc-with-ts-macro')
+      const root = fixture('custom-language/languages/vue-sfc-with-ts-macro')
       const { snapshot } = await rolldownBuild(
         path.resolve(root, 'main.ts'),
         [
@@ -48,7 +48,7 @@ describe('volar', () => {
   })
 
   test('astro', async () => {
-    const root = fixture('custom-language/astro')
+    const root = fixture('custom-language/languages/astro')
 
     const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
       dts({
@@ -62,7 +62,7 @@ describe('volar', () => {
   test.each(['oxc', 'tsc'] as const)(
     'custom without volar (%s)',
     async (generator) => {
-      const root = fixture('custom-language/custom')
+      const root = fixture('custom-language/languages/custom')
 
       const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
         {
@@ -99,7 +99,7 @@ describe('volar', () => {
   )
 
   test('custom without volar (tsgo vfs)', async () => {
-    const root = fixture('custom-language/custom')
+    const root = fixture('custom-language/languages/custom')
     const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
       {
         name: 'convert-custom-to-ts',

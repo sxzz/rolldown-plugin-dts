@@ -122,7 +122,7 @@ function mockInstalled([ts, custom]: Installed) {
 
 afterEach(() => mockRequire())
 
-const TSCONFIG = 'tests/fixtures/common/basic.tsconfig.json'
+const TSCONFIG = 'tests/fixtures/fake-js/declarations/basic.tsconfig.json'
 
 const volarLanguage: CustomLanguage = {
   extensionPatterns: [/\.svelte$/],
@@ -720,7 +720,7 @@ describe.each([
   // The tsconfig configures content mappers.
   const options: Options = {
     generator: compiler,
-    tsconfig: fixture('content-mapper/tsconfig.json'),
+    tsconfig: fixture('custom-language/content-mapper/basic/tsconfig.json'),
     dtsOnly: true,
     logger: createLogger(),
   }

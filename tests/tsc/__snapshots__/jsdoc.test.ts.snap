@@ -30,7 +30,7 @@ export type Foo = string;
 declare const _default: number;
 export { _default as default };
 // jsdoc.js
-// tests/fixtures/tsc/jsdoc.ts
+// tests/fixtures/tsc/jsdoc/jsdoc.ts
 /**
 * named export
 */
@@ -81,7 +81,7 @@ export type B = {
 };
 export declare function fn(): void;
 // jsdoc-members.js
-// tests/fixtures/tsc/jsdoc-members.ts
+// tests/fixtures/tsc/jsdoc/jsdoc-members.ts
 const foo = "foo";
 function fn() {}
 export { fn, foo };

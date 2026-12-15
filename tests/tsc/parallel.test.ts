@@ -7,16 +7,17 @@ import { fixture, rolldownBuild } from '../utils.ts'
 
 describe('tsc', () => {
   test('parallel', async () => {
-    const { snapshot } = await rolldownBuild(fixture('common/basic.ts'), [
-      dts({ generator: 'tsc', tsc: { parallel: true } }),
-    ])
+    const { snapshot } = await rolldownBuild(
+      fixture('fake-js/declarations/basic.ts'),
+      [dts({ generator: 'tsc', tsc: { parallel: true } })],
+    )
     expect(snapshot).toContain('export declare const foo: number;')
   })
 
   test('parallel with pending read on piped stdin', async () => {
     const child = spawn(
       process.execPath,
-      [fixture('tsc/parallel-stdin/build.ts')],
+      [fixture('tsc/parallel/stdin/build.ts')],
       { stdio: ['pipe', 'ignore', 'inherit'] },
     )
     const timer = setTimeout(() => child.kill(), 20_000)

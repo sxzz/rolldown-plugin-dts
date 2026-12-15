@@ -3,7 +3,7 @@ import { dts } from '../../src/index.ts'
 import { fixture, rolldownBuild } from '../utils.ts'
 
 test('input alias', async () => {
-  const root = fixture('output/alias')
+  const root = fixture('generate/output/alias')
   const { snapshot, chunks } = await rolldownBuild(
     // A mapping from output chunk names to input files. This mapping should
     // be used in both JS and DTS outputs.
@@ -26,7 +26,7 @@ test('input alias', async () => {
 })
 
 test('entry option - include glob', async () => {
-  const root = fixture('output/alias')
+  const root = fixture('generate/output/alias')
   const { chunks } = await rolldownBuild(
     {
       output1: 'input1.ts',
@@ -44,7 +44,7 @@ test('entry option - include glob', async () => {
 })
 
 test('entry option - negation glob', async () => {
-  const root = fixture('output/alias')
+  const root = fixture('generate/output/alias')
   const { chunks } = await rolldownBuild(
     {
       output1: 'input1.ts',
@@ -67,7 +67,7 @@ test('entry option - negation glob', async () => {
 })
 
 test('entry option - does not add non-entry files', async () => {
-  const root = fixture('output/alias')
+  const root = fixture('generate/output/alias')
   const { chunks } = await rolldownBuild(
     { output1: 'input1.ts' },
     [dts({ entry: '**/*.ts', cwd: root })],
@@ -82,7 +82,7 @@ test('entry option - does not add non-entry files', async () => {
 describe('entryFileNames', () => {
   test('.mjs -> .d.mts', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('common/basic.ts')],
+      [fixture('fake-js/declarations/basic.ts')],
       [dts()],
       {},
       {
@@ -96,7 +96,7 @@ describe('entryFileNames', () => {
 
   test('.cjs -> .d.cts', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('common/basic.ts')],
+      [fixture('fake-js/declarations/basic.ts')],
       [dts()],
       {},
       {
@@ -110,7 +110,7 @@ describe('entryFileNames', () => {
 
   test('.mjs -> .d.mts with custom chunk name', async () => {
     const { chunks } = await rolldownBuild(
-      { custom: fixture('common/basic.ts') },
+      { custom: fixture('fake-js/declarations/basic.ts') },
       [dts()],
       {},
       { entryFileNames: '[name].mjs' },
@@ -122,7 +122,7 @@ describe('entryFileNames', () => {
 
   test('preserves invalid extension', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('common/basic.ts')],
+      [fixture('fake-js/declarations/basic.ts')],
       [dts()],
       {},
       {
@@ -136,7 +136,7 @@ describe('entryFileNames', () => {
 
   test('same-name output (for JS & DTS)', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('output/same-name/index.ts')],
+      [fixture('generate/output/same-name/index.ts')],
       [dts()],
       {},
       {

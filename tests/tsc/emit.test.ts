@@ -5,7 +5,7 @@ import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 
 describe('tsc', () => {
   test('typescript compiler', async () => {
-    const root = fixture('tsc/multi-entry')
+    const root = fixture('tsc/emit/multi-entry')
     const { snapshot } = await rolldownBuild(
       [path.resolve(root, 'entry1.ts'), path.resolve(root, 'entry2.ts')],
       [
@@ -24,7 +24,7 @@ describe('tsc', () => {
 
   test('multi declarations', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('tsc/multi-decls/index.ts'),
+      fixture('tsc/emit/multi-decls/index.ts'),
       [
         dts({
           dtsOnly: true,
@@ -37,7 +37,7 @@ describe('tsc', () => {
 
   test('arktype', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('tsc/arktype.ts'),
+      fixture('tsc/emit/arktype.ts'),
       [
         dts({
           compilerOptions: {
@@ -53,7 +53,7 @@ describe('tsc', () => {
 
   test('import JSON', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('tsc/import-json/index.ts'),
+      fixture('tsc/emit/import-json/index.ts'),
       [
         dts({
           compilerOptions: {
@@ -70,7 +70,7 @@ describe('tsc', () => {
 
   test('rename infer', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('tsc/infer-renaming.ts'),
+      fixture('tsc/emit/infer-renaming.ts'),
       [
         dts({
           compilerOptions: {
@@ -86,7 +86,7 @@ describe('tsc', () => {
 
   test('accessor in type literal', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('tsc/accessor-in-type-literal.ts'),
+      fixture('tsc/emit/accessor-in-type-literal.ts'),
       [
         dts({
           generator: 'tsc',

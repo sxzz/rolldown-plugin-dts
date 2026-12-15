@@ -4,13 +4,16 @@ import { dts } from '../../src/index.ts'
 import { fixture, rolldownBuild } from '../utils.ts'
 
 test('basic', async () => {
-  const { snapshot } = await rolldownBuild(fixture('common/basic.ts'), [dts()])
+  const { snapshot } = await rolldownBuild(
+    fixture('fake-js/declarations/basic.ts'),
+    [dts()],
+  )
   expect(snapshot).toMatchSnapshot()
 })
 
 test('tsx', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/tsx.tsx'),
+    fixture('fake-js/declarations/tsx.tsx'),
     [dts()],
     { external: ['react/jsx-runtime'] },
   )
@@ -19,7 +22,7 @@ test('tsx', async () => {
 
 test('tree-shaking', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/tree-shaking/index.ts'),
+    fixture('fake-js/declarations/tree-shaking/index.ts'),
     [
       dts(),
       {
@@ -37,7 +40,7 @@ test('tree-shaking', async () => {
 
 test('tree-shaking namespace import referenced by qualified name', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/tree-shaking-qualified-name/index.ts'),
+    fixture('fake-js/declarations/tree-shaking-qualified-name/index.ts'),
     [dts({ dtsOnly: true })],
     {
       treeshake: {
@@ -53,7 +56,7 @@ test('tree-shaking namespace import referenced by qualified name', async () => {
 
 test('type-only export', async () => {
   const { snapshot } = await rolldownBuild(
-    [fixture('declarations/type-only-export/index.ts')],
+    [fixture('fake-js/declarations/type-only-export/index.ts')],
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
@@ -63,7 +66,7 @@ test('type-only export', async () => {
 // only known from the re-exports in between.
 test('type-only export of external names', async () => {
   const { snapshot } = await rolldownBuild(
-    [fixture('declarations/type-only-export-external/index.d.ts')],
+    [fixture('fake-js/declarations/type-only-export-external/index.d.ts')],
     [dts({ dtsOnly: true })],
     { external: ['external-pkg'] },
   )
@@ -73,7 +76,7 @@ test('type-only export of external names', async () => {
 test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(
-      [fixture('declarations/cjs-exports.ts')],
+      [fixture('fake-js/declarations/cjs-exports.ts')],
       [],
       {},
       { format: 'cjs', exports: 'auto' },
@@ -83,7 +86,7 @@ test('cjs exports', async () => {
 
   {
     const { snapshot } = await rolldownBuild(
-      [fixture('declarations/cjs-exports.ts')],
+      [fixture('fake-js/declarations/cjs-exports.ts')],
       [dts({ dtsOnly: true, cjsDefault: true })],
     )
     expect(snapshot).toMatchSnapshot()
@@ -92,7 +95,7 @@ test('cjs exports', async () => {
   // `export =` wins over an inline `export default`
   {
     const { snapshot } = await rolldownBuild(
-      [fixture('declarations/cjs-default-decl.ts')],
+      [fixture('fake-js/declarations/cjs-default-decl.ts')],
       [dts({ dtsOnly: true, cjsDefault: true })],
     )
     expect(snapshot).toContain('export = Foo;')
@@ -101,7 +104,7 @@ test('cjs exports', async () => {
   // `export =` is invalid once the module exports anything else
   {
     const { snapshot } = await rolldownBuild(
-      [fixture('declarations/cjs-default-mixed.ts')],
+      [fixture('fake-js/declarations/cjs-default-mixed.ts')],
       [dts({ dtsOnly: true, cjsDefault: true })],
     )
     expect(snapshot).not.toContain('export =')
@@ -111,7 +114,7 @@ test('cjs exports', async () => {
 
 test('declare module', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/declare-module.ts'),
+    fixture('fake-js/declarations/declare-module.ts'),
     [
       dts({
         dtsOnly: true,
@@ -123,7 +126,7 @@ test('declare module', async () => {
 })
 
 test('re-export from lib', async () => {
-  const cwd = fixture('declarations/re-export-lib')
+  const cwd = fixture('fake-js/declarations/re-export-lib')
   const { snapshot: onlyA } = await rolldownBuild(
     ['a.ts'],
     [dts({ dtsOnly: true })],
@@ -146,7 +149,7 @@ test('re-export from lib', async () => {
 
 // #354
 test('namespace of a module re-exporting from lib', async () => {
-  const cwd = fixture('declarations/namespace-re-export-lib')
+  const cwd = fixture('fake-js/declarations/namespace-re-export-lib')
   const { snapshot } = await rolldownBuild(
     ['index.ts'],
     [dts({ dtsOnly: true })],
@@ -157,7 +160,7 @@ test('namespace of a module re-exporting from lib', async () => {
 })
 
 test('cyclic import', async () => {
-  const cwd = fixture('declarations/cyclic-import')
+  const cwd = fixture('fake-js/declarations/cyclic-import')
   const { snapshot } = await rolldownBuild(
     ['a.ts', 'b.ts'],
     [dts({ dtsOnly: true })],
@@ -168,7 +171,7 @@ test('cyclic import', async () => {
 
 test('side effects', async () => {
   const { snapshot, chunks } = await rolldownBuild(
-    fixture('declarations/side-effects/index.ts'),
+    fixture('fake-js/declarations/side-effects/index.ts'),
     [
       dts({
         dtsOnly: true,
@@ -188,7 +191,7 @@ test('side effects', async () => {
 
 test('infer type parameter', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/infer-type-param.ts'),
+    fixture('fake-js/declarations/infer-type-param.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
@@ -199,7 +202,7 @@ test('infer type parameter', async () => {
 
 test('infer false branch', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/infer-false-branch/index.ts'),
+    fixture('fake-js/declarations/infer-false-branch/index.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
@@ -210,14 +213,14 @@ test('infer false branch', async () => {
 
 test('sub namespace', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/sub-namespace.ts'),
+    fixture('fake-js/declarations/sub-namespace.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
 
 test('deterministic namespace import index', async () => {
-  const cwd = fixture('declarations/import-type-multi')
+  const cwd = fixture('fake-js/declarations/import-type-multi')
   // Build multiple times to verify deterministic output
   const results: string[] = []
   for (let i = 0; i < 3; i++) {
@@ -245,14 +248,14 @@ test('deterministic namespace import index', async () => {
 
 test('decorators', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/decorator.ts'),
+    fixture('fake-js/declarations/decorator.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
 })
 
 test('method signature', async () => {
-  const root = fixture('declarations/method-signature')
+  const root = fixture('fake-js/declarations/method-signature')
   const { snapshot } = await rolldownBuild(path.resolve(root, 'index.ts'), [
     dts({ dtsOnly: true }),
   ])
@@ -261,7 +264,7 @@ test('method signature', async () => {
 
 test('import = syntax', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/import-equals.ts'),
+    fixture('fake-js/declarations/import-equals.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
@@ -270,7 +273,7 @@ test('import = syntax', async () => {
 
 test('declaration with export', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/export-decl.ts'),
+    fixture('fake-js/declarations/export-decl.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
@@ -278,7 +281,7 @@ test('declaration with export', async () => {
 
 test('inline exports keep other declarations private', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/export-decl-private.ts'),
+    fixture('fake-js/declarations/export-decl-private.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
@@ -286,7 +289,7 @@ test('inline exports keep other declarations private', async () => {
 
 test('file doc comment before an import', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declarations/file-doc-comment/index.ts'),
+    fixture('fake-js/declarations/file-doc-comment/index.ts'),
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toContain('Docs for this entry point.')

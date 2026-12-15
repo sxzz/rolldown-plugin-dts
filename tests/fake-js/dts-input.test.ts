@@ -6,7 +6,7 @@ import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 describe('dts input', () => {
   test('binding patterns in variable declarations', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/dts-binding-pattern.d.ts')],
+      [fixture('fake-js/dts-input/dts-binding-pattern.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -15,7 +15,7 @@ describe('dts input', () => {
 
   test('renamed bindings in binding patterns', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/binding-pattern-rename/index.d.ts')],
+      [fixture('fake-js/dts-input/binding-pattern-rename/index.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -24,7 +24,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/index.d.ts')],
+      [fixture('fake-js/dts-input/namespace-shadowed-import/index.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -33,7 +33,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed external imports from namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/index.d.ts')],
+      [fixture('fake-js/dts-input/namespace-shadowed-import/index.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -42,7 +42,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from dotted namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/dotted.d.ts')],
+      [fixture('fake-js/dts-input/namespace-shadowed-import/dotted.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -51,7 +51,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from namespace members named like a type parameter', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/type-param.d.ts')],
+      [fixture('fake-js/dts-input/namespace-shadowed-import/type-param.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -60,7 +60,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from nested namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/nested.d.ts')],
+      [fixture('fake-js/dts-input/namespace-shadowed-import/nested.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -69,7 +69,11 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from destructured namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/destructured.d.ts')],
+      [
+        fixture(
+          'fake-js/dts-input/namespace-shadowed-import/destructured.d.ts',
+        ),
+      ],
       [dts({ dtsOnly: true })],
       { external: ['./handler.js'] },
     )
@@ -78,7 +82,7 @@ describe('dts input', () => {
 
   test('bundles namespace members named with reserved words', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-input/namespace-shadowed-import/reserved.d.ts')],
+      [fixture('fake-js/dts-input/namespace-shadowed-import/reserved.d.ts')],
       [dts({ dtsOnly: true })],
     )
     expect(snapshot).toMatchSnapshot()
@@ -109,7 +113,7 @@ describe('dts input', () => {
   })
 
   test('warns to externalize CommonJS dts dependencies', async () => {
-    const root = fixture('dts-input/cjs-dts-dep-warning')
+    const root = fixture('fake-js/dts-input/cjs-dts-dep-warning')
 
     await rolldownBuild(
       [path.join(root, 'index.d.ts')],
@@ -137,7 +141,7 @@ describe('dts input', () => {
   })
 
   test('preserves external CommonJS dts import types', async () => {
-    const root = fixture('dts-input/cjs-dts-dep-external')
+    const root = fixture('fake-js/dts-input/cjs-dts-dep-external')
 
     const { chunks } = await rolldownBuild(
       [path.join(root, 'index.d.ts')],

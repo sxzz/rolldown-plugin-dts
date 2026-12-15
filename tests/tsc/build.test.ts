@@ -7,7 +7,7 @@ import { findSourceMapChunk, fixture, rolldownBuild } from '../utils.ts'
 
 describe('tsc', () => {
   test('references', async () => {
-    const root = fixture('tsc/refs')
+    const root = fixture('tsc/build/refs')
 
     const { snapshot } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
@@ -24,7 +24,7 @@ describe('tsc', () => {
   })
 
   test('compiler project sourcemap (build: false)', async () => {
-    const root = fixture('tsc/deep-source-map')
+    const root = fixture('tsc/build/deep-source-map')
     const { snapshot, chunks } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
       [
@@ -48,7 +48,7 @@ describe('tsc', () => {
   })
 
   test('compiler project sourcemap (build: true)', async () => {
-    const root = fixture('tsc/deep-source-map')
+    const root = fixture('tsc/build/deep-source-map')
     const { snapshot, chunks } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
       [
@@ -72,7 +72,7 @@ describe('tsc', () => {
   })
 
   test('composite projects sourcemap #80', async () => {
-    const root = fixture('tsc/composite-refs-sourcemap')
+    const root = fixture('tsc/build/composite-refs-sourcemap')
 
     const { chunks } = await rolldownBuild(
       [path.resolve(root, 'src/react/index.ts')],
@@ -96,7 +96,7 @@ describe('tsc', () => {
   })
 
   test('build sourcemap sources point to .ts not .d.ts #255', async () => {
-    const root = fixture('tsc/build-sourcemap-refs')
+    const root = fixture('tsc/build/build-sourcemap-refs')
 
     const { chunks } = await rolldownBuild(
       [path.resolve(root, 'src/index.ts')],
@@ -118,7 +118,7 @@ describe('tsc', () => {
   })
 
   test('composite references no incremental', async () => {
-    const root = fixture('tsc/composite-refs-no-incremental')
+    const root = fixture('tsc/build/composite-refs-no-incremental')
 
     // The outDir in tsconfig files.
     const tempDir = path.resolve(root, 'temp')
@@ -151,7 +151,7 @@ describe('tsc', () => {
   })
 
   test('composite references incremental', async () => {
-    const root = fixture('tsc/composite-refs-incremental')
+    const root = fixture('tsc/build/composite-refs-incremental')
 
     // The outDir in tsconfig files.
     const tempDir = path.resolve(root, 'temp')
