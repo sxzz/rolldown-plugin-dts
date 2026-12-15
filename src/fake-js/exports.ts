@@ -206,7 +206,6 @@ function collectChunkExports(
       ? [chunk.facadeModuleId]
       : chunk.moduleIds
   const mergedExports = new Map<string, boolean>()
-  const typeOnlyExportAllSources = new Set<string>()
 
   for (const root of roots) {
     const exports = exportsByModule.get(root)
@@ -215,15 +214,12 @@ function collectChunkExports(
         setExportTypeOnly(mergedExports, name, typeOnly)
       }
     }
-
-    const moduleExports = moduleExportsMap.get(root)
-    if (!moduleExports) continue
-
-    for (const exportAll of moduleExports.exportAlls) {
-      if (!exportAll.typeOnly || exportAll.source) continue
-      typeOnlyExportAllSources.add(exportAll.rawSource)
-    }
   }
+
+  const typeOnlyExportAllSources = collectTypeOnlyExportAllSources(
+    roots,
+    moduleExportsMap,
+  )
 
   const typeOnlyNames = new Set<string>()
   const inlineNames = new Set<string>()
@@ -233,6 +229,47 @@ function collectChunkExports(
   }
 
   return { typeOnlyNames, typeOnlyExportAllSources, inlineNames }
+}
+
+/**
+ * Collects the external sources the chunk re-exports with `export type *`.
+ * Rolldown hoists an external `export *` of a local module that is reached
+ * through `export *` into the chunk, so follow those chains. A source that is
+ * also re-exported as a value stays a value export.
+ */
+function collectTypeOnlyExportAllSources(
+  roots: readonly string[],
+  moduleExportsMap: Map<string, ModuleExports>,
+): Set<string> {
+  const typeOnlySources = new Set<string>()
+  const valueSources = new Set<string>()
+  // module id to whether it was only reached through `export type *`
+  const visited = new Map<string, boolean>()
+
+  for (const root of roots) visit(root, false)
+
+  for (const source of valueSources) typeOnlySources.delete(source)
+  return typeOnlySources
+
+  function visit(id: string, typeOnly: boolean): void {
+    const prev = visited.get(id)
+    if (prev === false || prev === typeOnly) return
+    visited.set(id, typeOnly)
+
+    const moduleExports = moduleExportsMap.get(id)
+    if (!moduleExports) return
+
+    for (const exportAll of moduleExports.exportAlls) {
+      const exportAllTypeOnly = typeOnly || exportAll.typeOnly
+      if (exportAll.source) {
+        visit(exportAll.source, exportAllTypeOnly)
+      } else if (exportAllTypeOnly) {
+        typeOnlySources.add(exportAll.rawSource)
+      } else {
+        valueSources.add(exportAll.rawSource)
+      }
+    }
+  }
 }
 
 /** Module id to every name it exports, and whether that export is type only */
