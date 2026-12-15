@@ -1,10 +1,8 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { normalizePath } from '@sxzz/test-utils'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
-import { buildDts, fixture, takeWarnings } from '../utils.ts'
+import { buildDts, fixture, takeWarnings, writeFixtures } from '../utils.ts'
 import type { Options } from '../../src/index.ts'
 import type { InputOption, OutputOptions, RolldownOutput } from 'rolldown'
 
@@ -31,36 +29,28 @@ async function typecheckConsumer(
   chunks: RolldownOutput['output'],
   consumer: string,
 ): Promise<string[]> {
-  const dir = await realpath(
-    await mkdtemp(path.join(os.tmpdir(), 'rolldown-plugin-dts-')),
-  )
-  try {
-    for (const chunk of chunks) {
-      if (chunk.type !== 'chunk') continue
-      const file = path.join(dir, 'dist', chunk.fileName)
-      await mkdir(path.dirname(file), { recursive: true })
-      await writeFile(file, chunk.code)
-    }
-    const consumerFile = path.join(dir, 'consumer.ts')
-    await writeFile(consumerFile, consumer)
-
-    const program = ts.createProgram([consumerFile], {
-      strict: true,
-      noEmit: true,
-      skipLibCheck: false,
-      module: ts.ModuleKind.Preserve,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      types: [],
-    })
-    return ts
-      .getPreEmitDiagnostics(program)
-      .map(
-        (diagnostic) =>
-          `${diagnostic.file ? path.relative(dir, diagnostic.file.fileName) : ''}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
-      )
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  const dir = await writeFixtures({
+    ...Object.fromEntries(
+      chunks.flatMap((chunk) =>
+        chunk.type === 'chunk' ? [[`dist/${chunk.fileName}`, chunk.code]] : [],
+      ),
+    ),
+    'consumer.ts': consumer,
+  })
+  const program = ts.createProgram([path.join(dir, 'consumer.ts')], {
+    strict: true,
+    noEmit: true,
+    skipLibCheck: false,
+    module: ts.ModuleKind.Preserve,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    types: [],
+  })
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map(
+      (diagnostic) =>
+        `${diagnostic.file ? path.relative(dir, diagnostic.file.fileName) : ''}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
+    )
 }
 
 describe('module augmentation', () => {

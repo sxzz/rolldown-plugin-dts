@@ -1,29 +1,19 @@
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  realpath,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises'
-import os from 'node:os'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
 import {
   buildDts,
+  copyFixture,
   findSourceMapChunk,
   fixture,
   rolldownBuild,
 } from '../utils.ts'
 
 const fixtureDir = fixture('custom-language/content-mapper/basic')
-const root = await realpath(
-  await mkdtemp(path.join(os.tmpdir(), 'dts-content-mapper-')),
-)
+let root: string
 beforeEach(async () => {
-  await cp(fixtureDir, root, { recursive: true })
+  root = await copyFixture(fixtureDir)
   await mkdir(path.join(root, 'node_modules'))
   await symlink(
     path.join(root, 'mapper'),
@@ -31,23 +21,22 @@ beforeEach(async () => {
     'dir',
   )
 })
-afterEach(() => rm(root, { recursive: true, force: true }))
 describe.each([
   ['tsgo', import.meta.resolve('typescript-next')],
   ['tsrs', import.meta.resolve('tsrs')],
 ] as const)('%s', (compiler, moduleUrl) => {
   const native = { moduleUrl, runExternalCode: true }
-  const options = {
+  const options = () => ({
     generator: compiler,
     tsconfig: path.join(root, 'tsconfig.json'),
     dtsOnly: true,
     [compiler]: native,
-  }
+  })
 
   test.each(['index.ts', 'Example.component'])(
     'content mapper: %s',
     async (entry) => {
-      const { chunks } = await buildDts(path.join(root, entry), options)
+      const { chunks } = await buildDts(path.join(root, entry), options())
       const declarations = chunks.filter((chunk) => chunk.type === 'chunk')
       expect(declarations.length).toBeGreaterThan(0)
       expect(declarations.map((chunk) => chunk.code).join('\n')).toContain(
@@ -66,14 +55,14 @@ describe.each([
       }),
     )
     await expect(
-      buildDts(path.join(root, 'index.ts'), options),
+      buildDts(path.join(root, 'index.ts'), options()),
     ).rejects.toThrow('could not be resolved')
   })
 
   test('reports mapper failures', async () => {
     await writeFile(path.join(root, 'Example.component'), 'MAPPER_ERROR')
     await expect(
-      buildDts(path.join(root, 'Example.component'), options),
+      buildDts(path.join(root, 'Example.component'), options()),
     ).rejects.toThrow('failed to transform this file')
   })
 
@@ -83,7 +72,7 @@ describe.each([
       'export const value = 1 // MAPPER_DIAGNOSTIC',
     )
     await expect(
-      buildDts(path.join(root, 'Example.component'), options),
+      buildDts(path.join(root, 'Example.component'), options()),
     ).rejects.toThrow('Test mapper diagnostic')
   })
 
@@ -100,7 +89,7 @@ describe.each([
       )
       const { snapshot } = await buildDts(
         path.join(root, 'Example.component'),
-        options,
+        options(),
       )
       expect(snapshot).toContain('name: string')
     },
@@ -109,7 +98,7 @@ describe.each([
   test('declaration maps point to the original mapper source', async () => {
     const { chunks } = await buildDts(
       path.join(root, 'Example.component'),
-      options,
+      options(),
       {},
       { dir: path.join(root, 'dist') },
     )
@@ -119,7 +108,7 @@ describe.each([
   })
 
   test('rebuilds mapped sources from disk', async () => {
-    const plugins = [dts(options)]
+    const plugins = [dts(options())]
     const entry = path.join(root, 'Example.component')
     const first = await rolldownBuild(entry, plugins)
     expect(first.snapshot).toContain('name: string')

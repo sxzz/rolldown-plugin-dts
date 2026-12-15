@@ -1,9 +1,14 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { dts, type Options } from '../../src/index.ts'
-import { buildDts, fixture, rolldownBuild } from '../utils.ts'
+import {
+  buildDts,
+  copyFixture,
+  fixture,
+  rolldownBuild,
+  writeFixtures,
+} from '../utils.ts'
 import type { Plugin } from 'rolldown'
 
 const root: string = fixture('generator/typecheck/basic')
@@ -117,78 +122,62 @@ test('tsc eager reports declaration errors', async () => {
 
 test('tsc does not reuse a cached `noCheck` program with `typecheck`', async () => {
   // A copy keeps the shared context free of programs from other tests.
-  const dir = await mkdtemp(path.join(tmpdir(), 'rolldown-plugin-dts-'))
-  try {
-    await cp(root, dir, { recursive: true })
-    const build = (typecheck: boolean) =>
-      buildDts(path.join(dir, 'index.ts'), {
-        generator: 'tsc',
-        tsconfig: path.join(dir, 'tsconfig.nocheck.json'),
-        dtsOnly: true,
-        typecheck,
-      })
-    await build(false)
-    await expect(build(true)).rejects.toThrow('TS2322')
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  const dir = await copyFixture(root)
+  const build = (typecheck: boolean) =>
+    buildDts(path.join(dir, 'index.ts'), {
+      generator: 'tsc',
+      tsconfig: path.join(dir, 'tsconfig.nocheck.json'),
+      dtsOnly: true,
+      typecheck,
+    })
+  await build(false)
+  await expect(build(true)).rejects.toThrow('TS2322')
 })
 
 test('tsc reports type errors of a cached program again', async () => {
   // A copy keeps the shared context free of programs from other tests.
-  const dir = await mkdtemp(path.join(tmpdir(), 'rolldown-plugin-dts-'))
-  try {
-    await cp(root, dir, { recursive: true })
-    const build = () =>
-      buildDts(path.join(dir, 'index.ts'), {
-        generator: 'tsc',
-        tsconfig: path.join(dir, 'tsconfig.json'),
-        dtsOnly: true,
-        typecheck: true,
-      })
-    await expect(build()).rejects.toThrow('TS2322')
-    await expect(build()).rejects.toThrow('TS2322')
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  const dir = await copyFixture(root)
+  const build = () =>
+    buildDts(path.join(dir, 'index.ts'), {
+      generator: 'tsc',
+      tsconfig: path.join(dir, 'tsconfig.json'),
+      dtsOnly: true,
+      typecheck: true,
+    })
+  await expect(build()).rejects.toThrow('TS2322')
+  await expect(build()).rejects.toThrow('TS2322')
 })
 
 test.each([false, true])(
   'tsc build with `typecheck: %s`',
   async (typecheck) => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'rolldown-plugin-dts-'))
-    try {
-      await cp(root, dir, { recursive: true })
-      await writeFile(
-        path.join(dir, 'tsconfig.build.json'),
-        JSON.stringify({
-          extends: './tsconfig.json',
-          compilerOptions: { incremental: true, outDir: 'dist' },
-          include: ['*.ts'],
-        }),
-      )
-      const build = buildDts(path.join(dir, 'index.ts'), {
-        generator: 'tsc',
-        tsconfig: path.join(dir, 'tsconfig.build.json'),
-        tsc: { build: true, newContext: true },
-        dtsOnly: true,
-        typecheck,
-      })
-      if (typecheck) {
-        await expect(build).rejects.toThrow('TS2322')
-      } else {
-        await build
-      }
-
-      // `noCheck` leaves type checking pending for the next build.
-      const buildInfo = await readFile(
-        path.join(dir, 'dist/tsconfig.build.tsbuildinfo'),
-        'utf8',
-      )
-      expect(buildInfo.includes('"checkPending":true')).toBe(!typecheck)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
+    const dir = await copyFixture(root)
+    await writeFixtures({
+      'tsconfig.build.json': JSON.stringify({
+        extends: './tsconfig.json',
+        compilerOptions: { incremental: true, outDir: 'dist' },
+        include: ['*.ts'],
+      }),
+    })
+    const build = buildDts(path.join(dir, 'index.ts'), {
+      generator: 'tsc',
+      tsconfig: path.join(dir, 'tsconfig.build.json'),
+      tsc: { build: true, newContext: true },
+      dtsOnly: true,
+      typecheck,
+    })
+    if (typecheck) {
+      await expect(build).rejects.toThrow('TS2322')
+    } else {
+      await build
     }
+
+    // `noCheck` leaves type checking pending for the next build.
+    const buildInfo = await readFile(
+      path.join(dir, 'dist/tsconfig.build.tsbuildinfo'),
+      'utf8',
+    )
+    expect(buildInfo.includes('"checkPending":true')).toBe(!typecheck)
   },
 )
 

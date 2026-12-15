@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { cp, mkdir, writeFile } from 'node:fs/promises'
 import module, { createRequire } from 'node:module'
 import path from 'node:path'
 import url, { fileURLToPath } from 'node:url'
@@ -17,7 +18,7 @@ import {
   type RolldownOutput,
   type RollupLog,
 } from 'rolldown'
-import { vi, type Mock } from 'vitest'
+import { expect, vi, type Mock } from 'vitest'
 import { dts, type Logger, type Options } from '../src/index.ts'
 
 /**
@@ -127,6 +128,60 @@ export function build(
 ): Promise<RolldownOutput> {
   return _build({ ...options, onLog })
 }
+
+//#region temp dirs
+
+const TEMP_DIR = path.resolve(import.meta.dirname, 'temp')
+const RE_TEST_PATH = /^tests[/\\]|\.test\.ts$/g
+
+/**
+ * A directory for the current test, which `tests/setup.ts` removes before the
+ * test and keeps afterwards for debugging. It is a direct child of
+ * `tests/temp`, so relative paths from it to `tests/fixtures` don't depend on
+ * the test.
+ */
+export function getTestDir(): string {
+  const { testPath, currentTestName } = expect.getState()
+  if (!testPath || !currentTestName) {
+    throw new Error('`getTestDir` must be called while running a test')
+  }
+  const file = path
+    .relative(path.dirname(import.meta.dirname), testPath)
+    .replaceAll(RE_TEST_PATH, '')
+  const name = `${file} ${currentTestName}`
+    .replaceAll(/[^\w.]+/g, '-')
+    .replaceAll(/^-|-$/g, '')
+  return path.join(TEMP_DIR, name)
+}
+
+/**
+ * Writes the files into the directory of the current test, and returns it.
+ */
+export async function writeFixtures(
+  files: Record<string, string>,
+  dir: string = getTestDir(),
+): Promise<string> {
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(dir, name)
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, content)
+  }
+  return dir
+}
+
+/**
+ * Copies a fixture directory into the directory of the current test, and
+ * returns it.
+ */
+export async function copyFixture(
+  source: string,
+  dir: string = getTestDir(),
+): Promise<string> {
+  await cp(source, dir, { recursive: true })
+  return dir
+}
+
+//#endregion
 
 const require = createRequire(import.meta.url)
 

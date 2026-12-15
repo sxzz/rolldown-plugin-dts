@@ -1,19 +1,28 @@
-import { readFile, rm } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { SourceMapConsumer } from '@jridgewell/source-map'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
-import { beforeAll, describe, expect, test } from 'vitest'
-import { dts } from '../../src/index.ts'
-import { build, buildDts, fixture, takeWarnings } from '../utils.ts'
+import { describe, expect, test } from 'vitest'
+import { dts, type Options } from '../../src/index.ts'
+import { build, buildDts, fixture, getTestDir, takeWarnings } from '../utils.ts'
 
-const tempDir = path.join(import.meta.dirname, '../temp')
 const input = fixture('generate/source-map/basic/index.ts')
 const tsconfig = fixture('generate/source-map/basic/tsconfig.json')
 const tsgoModuleUrl = import.meta.resolve('typescript-next')
 
-beforeAll(async () => {
-  await rm(tempDir, { recursive: true, force: true })
-})
+/**
+ * Writes the declarations with source maps into the test directory.
+ */
+async function writeDts(input: string, options: Options): Promise<string> {
+  const dir = getTestDir()
+  await build({
+    input,
+    plugins: [dts({ ...options, sourcemap: true, dtsOnly: true })],
+    output: { dir },
+    write: true,
+  })
+  return dir
+}
 
 function validateSourceMap(sourcemap: string) {
   const map = JSON.parse(sourcemap)
@@ -34,19 +43,9 @@ function validateSourceMap(sourcemap: string) {
 }
 
 test('oxc', async () => {
-  const dir = path.join(tempDir, 'source-map-oxc')
-  await build({
-    input,
-    plugins: [
-      dts({
-        generator: 'oxc',
-        tsconfig,
-        sourcemap: true,
-        dtsOnly: true,
-      }),
-    ],
-    output: { dir },
-    write: true,
+  const dir = await writeDts(input, {
+    generator: 'oxc',
+    tsconfig,
   })
   await expectFilesSnapshot(dir, '__snapshots__/source-map-oxc.md')
   const sourcemap = await readFile(path.resolve(dir, 'index.d.ts.map'), 'utf8')
@@ -56,21 +55,11 @@ test('oxc', async () => {
 test.each([true, false])(
   'tsc with tsconfig declaration=%s',
   async (declaration) => {
-    const dir = path.join(tempDir, 'source-map-tsc')
-    await build({
-      input,
-      plugins: [
-        dts({
-          generator: 'tsc',
-          tsc: { newContext: true },
-          tsconfig,
-          compilerOptions: { declaration },
-          sourcemap: true,
-          dtsOnly: true,
-        }),
-      ],
-      output: { dir },
-      write: true,
+    const dir = await writeDts(input, {
+      generator: 'tsc',
+      tsc: { newContext: true },
+      tsconfig,
+      compilerOptions: { declaration },
     })
     await expectFilesSnapshot(dir, '__snapshots__/source-map-tsc.md')
     const sourcemap = await readFile(
@@ -82,20 +71,10 @@ test.each([true, false])(
 )
 
 test('tsgo', async () => {
-  const dir = path.join(tempDir, 'source-map-tsgo')
-  await build({
-    input,
-    plugins: [
-      dts({
-        generator: 'tsgo',
-        tsgo: { moduleUrl: tsgoModuleUrl },
-        tsconfig,
-        sourcemap: true,
-        dtsOnly: true,
-      }),
-    ],
-    output: { dir },
-    write: true,
+  const dir = await writeDts(input, {
+    generator: 'tsgo',
+    tsgo: { moduleUrl: tsgoModuleUrl },
+    tsconfig,
   })
   await expectFilesSnapshot(dir, '__snapshots__/source-map-tsgo.md')
   const sourcemap = await readFile(path.resolve(dir, 'index.d.ts.map'), 'utf8')
@@ -105,24 +84,12 @@ test('tsgo', async () => {
 test.each([true, false])(
   'tsgo sourcemap with tsconfig declarationMap=%s',
   async (declarationMap) => {
-    const dir = path.join(tempDir, `source-map-tsgo-${declarationMap}`)
-    await build({
-      input,
-      plugins: [
-        dts({
-          generator: 'tsgo',
-          tsgo: { moduleUrl: tsgoModuleUrl },
-          tsconfig: declarationMap
-            ? tsconfig
-            : fixture(
-                'generate/source-map/basic/tsconfig-no-declaration-map.json',
-              ),
-          sourcemap: true,
-          dtsOnly: true,
-        }),
-      ],
-      output: { dir },
-      write: true,
+    const dir = await writeDts(input, {
+      generator: 'tsgo',
+      tsgo: { moduleUrl: tsgoModuleUrl },
+      tsconfig: declarationMap
+        ? tsconfig
+        : fixture('generate/source-map/basic/tsconfig-no-declaration-map.json'),
     })
 
     if (declarationMap) {
@@ -180,19 +147,9 @@ describe('default export binding', () => {
     ['user-non-ascii', 'tsgo', [2, 6]],
     ['user-non-ascii', 'oxc', [2, 6]],
   ] as const)('%s (%s)', async (fixture, generator, [line, column]) => {
-    const dir = path.join(tempDir, `default-export-${fixture}-${generator}`)
-    await build({
-      input: path.resolve(root, `${fixture}.ts`),
-      plugins: [
-        dts({
-          ...generators[generator],
-          tsconfig: path.resolve(root, 'tsconfig.json'),
-          sourcemap: true,
-          dtsOnly: true,
-        }),
-      ],
-      output: { dir },
-      write: true,
+    const dir = await writeDts(path.resolve(root, `${fixture}.ts`), {
+      ...generators[generator],
+      tsconfig: path.resolve(root, 'tsconfig.json'),
     })
 
     if (fixture === 'export-assignment') {

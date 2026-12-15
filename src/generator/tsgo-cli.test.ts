@@ -1,9 +1,8 @@
 import fs from 'node:fs'
-import { mkdtemp, readdir, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { fixture, getTsgoPath } from '../../tests/utils.ts'
+import { fixture, getTestDir, getTsgoPath } from '../../tests/utils.ts'
 import { LanguageContext } from '../custom-language.ts'
 import { TsgoCliGenerator } from './tsgo-cli.ts'
 
@@ -48,7 +47,8 @@ test('tsgo CLI fails on type errors with `typecheck`', async () => {
 
   // Point the OS temp dir at a fresh directory, so temp directories created by
   // tests running in parallel cannot be mistaken for a leak.
-  const tempDir = await mkdtemp(path.join(tmpdir(), 'tsgo-cli-cleanup-'))
+  const tempDir = getTestDir()
+  await mkdir(tempDir, { recursive: true })
   vi.stubEnv('TMPDIR', tempDir)
   vi.stubEnv('TEMP', tempDir)
   vi.stubEnv('TMP', tempDir)
@@ -61,6 +61,5 @@ test('tsgo CLI fails on type errors with `typecheck`', async () => {
   } finally {
     await checked.dispose()
     vi.unstubAllEnvs()
-    await rm(tempDir, { recursive: true, force: true })
   }
 })

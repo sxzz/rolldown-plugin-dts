@@ -1,10 +1,14 @@
+import { rm } from 'node:fs/promises'
 import { format } from 'node:util'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { recordedLogs, recordLog } from './utils.ts'
+import { getTestDir, recordedLogs, recordLog } from './utils.ts'
 
+// The directory of `getTestDir` starts empty.
 // `info` and `debug` logs are ignored, while every warning and error has to be
 // asserted, see `recordLog`.
-beforeEach(() => {
+beforeEach(async () => {
+  await rm(getTestDir(), { recursive: true, force: true })
+
   recordedLogs.warnings.length = recordedLogs.errors.length = 0
   for (const level of ['info', 'debug'] as const) {
     vi.spyOn(console, level).mockImplementation(() => {})

@@ -1,15 +1,7 @@
-import {
-  mkdir,
-  mkdtemp,
-  realpath,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises'
-import os from 'node:os'
+import { symlink } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { buildDts, fixture } from '../utils.ts'
+import { buildDts, fixture, writeFixtures } from '../utils.ts'
 import type { Generator, Options } from '../../src/index.ts'
 
 test('custom generator', async () => {
@@ -55,35 +47,23 @@ test.each<[string, Options]>([
     },
   ],
 ])('%s: tsconfig in a symlinked directory', async (_, options) => {
-  const dir = await realpath(
-    await mkdtemp(path.join(os.tmpdir(), 'rolldown-plugin-dts-')),
-  )
-  try {
-    const project = path.join(dir, 'project')
-    const alias = path.join(dir, 'alias')
-    await mkdir(project)
-    await writeFile(
-      path.join(project, 'index.ts'),
-      'export const value: number = 1',
-    )
+  const dir = await writeFixtures({
+    'project/index.ts': 'export const value: number = 1',
     // `files` must still resolve from `project`, not from the link target.
-    await writeFile(
-      path.join(dir, 'shared.json'),
-      JSON.stringify({ files: ['index.ts'] }),
-    )
-    await symlink(
-      path.join(dir, 'shared.json'),
-      path.join(project, 'tsconfig.json'),
-    )
-    await symlink(project, alias, 'junction')
+    'shared.json': JSON.stringify({ files: ['index.ts'] }),
+  })
+  const project = path.join(dir, 'project')
+  const alias = path.join(dir, 'alias')
+  await symlink(
+    path.join(dir, 'shared.json'),
+    path.join(project, 'tsconfig.json'),
+  )
+  await symlink(project, alias, 'junction')
 
-    const { snapshot } = await buildDts(path.join(project, 'index.ts'), {
-      ...options,
-      tsconfig: path.join(alias, 'tsconfig.json'),
-      dtsOnly: true,
-    })
-    expect(snapshot).toContain('value: number')
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  const { snapshot } = await buildDts(path.join(project, 'index.ts'), {
+    ...options,
+    tsconfig: path.join(alias, 'tsconfig.json'),
+    dtsOnly: true,
+  })
+  expect(snapshot).toContain('value: number')
 })
