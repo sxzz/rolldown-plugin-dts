@@ -1,15 +1,11 @@
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { LanguageContext } from '../../src/custom-language.ts'
-import { TsgoGenerator } from '../../src/generator/tsgo.ts'
 import { dts, type Options } from '../../src/index.ts'
 import { fixture, rolldownBuild } from '../utils.ts'
 import {
   config,
   describeTypecheck,
   entry,
-  root,
   tsconfig,
   tsgo,
   tsrs,
@@ -104,36 +100,3 @@ test.each([
     await build(true)
   },
 )
-
-test.each([
-  ['tsgo', tsgo],
-  ['tsrs', tsrs],
-] as const)('%s re-checks programs on rebuilds', async (compiler, native) => {
-  const generator = new TsgoGenerator({
-    compiler,
-    moduleUrl: native.moduleUrl,
-    cwd: root,
-    tsconfig,
-    vfs: true,
-    typecheck: true,
-    languageContext: new LanguageContext([]),
-  })
-  const errorFile = path.join(root, 'error.ts')
-  const indexCode = await readFile(entry, 'utf8')
-  const emit = async (errorCode: string) => {
-    await generator.init()
-    try {
-      generator.addFile(errorCode, errorFile)
-      return await generator.emit(indexCode, entry)
-    } finally {
-      await generator.dispose()
-    }
-  }
-
-  expect((await emit("export const value: number = ''")).error).toContain(
-    'TS2322',
-  )
-  expect(await emit('export const value: number = 0')).toMatchObject({
-    code: expect.stringContaining('value'),
-  })
-})

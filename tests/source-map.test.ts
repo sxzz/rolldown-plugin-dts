@@ -4,14 +4,11 @@ import { SourceMapConsumer } from '@jridgewell/source-map'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { dts } from '../src/index.ts'
-import { build, rolldownBuild, takeWarnings } from './utils.ts'
+import { build, fixture, rolldownBuild, takeWarnings } from './utils.ts'
 
 const tempDir = path.join(import.meta.dirname, 'temp')
-const input = path.resolve(import.meta.dirname, 'fixtures/source-map/index.ts')
-const tsconfig = path.resolve(
-  import.meta.dirname,
-  'fixtures/source-map/tsconfig.json',
-)
+const input = fixture('source-map/index.ts')
+const tsconfig = fixture('source-map/tsconfig.json')
 const tsgoModuleUrl = import.meta.resolve('typescript-next')
 
 beforeAll(async () => {
@@ -118,10 +115,7 @@ test.each([true, false])(
           tsgo: { moduleUrl: tsgoModuleUrl },
           tsconfig: declarationMap
             ? tsconfig
-            : path.resolve(
-                import.meta.dirname,
-                'fixtures/source-map/tsconfig-no-declaration-map.json',
-              ),
+            : fixture('source-map/tsconfig-no-declaration-map.json'),
           sourcemap: true,
           dtsOnly: true,
           logger,
@@ -148,10 +142,7 @@ test.each([true, false])(
 
 // https://github.com/rolldown/tsdown/issues/426
 describe('default export binding', () => {
-  const root = path.resolve(
-    import.meta.dirname,
-    'fixtures/source-map-default-export',
-  )
+  const root = fixture('source-map-default-export')
   const generators = {
     tsc: { generator: 'tsc', tsc: { newContext: true } },
     tsgo: { generator: 'tsgo', tsgo: { moduleUrl: tsgoModuleUrl } },
@@ -234,7 +225,7 @@ describe('default export binding', () => {
 // https://github.com/rolldown/tsdown/issues/975
 test('empty dts chunk does not break output sourcemap', async () => {
   await rolldownBuild(
-    path.resolve(import.meta.dirname, 'fixtures/empty-chunk/index.ts'),
+    fixture('empty-chunk/index.ts'),
     [dts()],
     {},
     { sourcemap: true, preserveModules: true },

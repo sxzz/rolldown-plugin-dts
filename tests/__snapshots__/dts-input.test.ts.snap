@@ -1,0 +1,155 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`dts input > binding patterns in variable declarations 1`] = `
+"// dts-binding-pattern.d.ts
+export declare const [width, height]: [number, number];
+export declare const { depth }: {
+  depth: number;
+};"
+`;
+
+exports[`dts input > bundles namespace members named with reserved words 1`] = `
+"// reserved.d.ts
+export declare namespace A {
+  interface package {}
+  namespace B {
+    interface static {}
+    const [yield]: [number];
+  }
+}"
+`;
+
+exports[`dts input > custom chunk name 2`] = `
+"// chunks/RNYvPRwl-types.d.ts
+interface User {
+  id: string;
+  name: string;
+}
+export { User as t };
+// input1.d.ts
+import { t as User } from "./chunks/RNYvPRwl-types.js";
+export interface ApiResponse {
+  data: User;
+}
+// input2.d.ts
+import { t as User } from "./chunks/RNYvPRwl-types.js";
+export interface UserWithAge extends User {
+  age: number;
+}"
+`;
+
+exports[`dts input > deconflicts renamed external imports from namespace members 1`] = `
+"// index.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace CreateOne {
+  interface Response {
+    data: Response$1;
+  }
+}"
+`;
+
+exports[`dts input > deconflicts renamed imports from destructured namespace members 1`] = `
+"// destructured.d.ts
+import { handler as handler$1 } from "./handler.js";
+export declare namespace A {
+  namespace B {
+    const [handler]: [number];
+    const callback: typeof handler$1;
+  }
+}"
+`;
+
+exports[`dts input > deconflicts renamed imports from dotted namespace members 1`] = `
+"// dotted.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace CreateOne.Inner {
+  interface Response {
+    data: Response$1;
+  }
+}"
+`;
+
+exports[`dts input > deconflicts renamed imports from namespace members 1`] = `
+"// index.d.ts
+interface Response$1 {
+  status: number;
+}
+export declare namespace CreateOne {
+  interface Response {
+    data: Response$1;
+  }
+}
+export {};"
+`;
+
+exports[`dts input > deconflicts renamed imports from namespace members named like a type parameter 1`] = `
+"// type-param.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace CreateOne {
+  interface Response {
+    data: Response$1;
+  }
+  interface Box<Response> {
+    value: Response;
+  }
+}"
+`;
+
+exports[`dts input > deconflicts renamed imports from nested namespace members 1`] = `
+"// nested.d.ts
+import { Response as Response$1 } from "./dep.js";
+export declare namespace A {
+  namespace B {
+    interface Response {
+      data: Response$1;
+    }
+  }
+}"
+`;
+
+exports[`dts input > default chunk name 2`] = `
+"// input1.d.mts
+import { t as User } from "./types-RNYvPRwl.js";
+export interface ApiResponse {
+  data: User;
+}
+// input2.d.mts
+import { t as User } from "./types-RNYvPRwl.js";
+export interface UserWithAge extends User {
+  age: number;
+}
+// types-RNYvPRwl.d.ts
+interface User {
+  id: string;
+  name: string;
+}
+export { User as t };"
+`;
+
+exports[`dts input > input array 1`] = `
+"// dts-input.d.ts
+export declare class Foo {}"
+`;
+
+exports[`dts input > input object 1`] = `
+"// index.d.ts
+export declare class Foo {}"
+`;
+
+exports[`dts input > renamed bindings in binding patterns 1`] = `
+"// index.d.ts
+declare const { depth }: {
+  depth: boolean;
+};
+declare const [width]: [string];
+declare const [width$1, , ...rest]: [number, string, ...boolean[]];
+declare const { depth: depth$1, nested: { inner }, ...others }: {
+  depth: number;
+  nested: {
+    inner: string;
+  };
+  x: 1;
+};
+export declare const all: [typeof width$1, typeof width, typeof depth$1, typeof depth];
+export { depth as depDepth, width as depWidth, depth$1 as depth, inner, others, rest, width$1 as width };"
+`;

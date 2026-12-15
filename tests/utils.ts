@@ -1,4 +1,7 @@
+import fs from 'node:fs'
+import module, { createRequire } from 'node:module'
 import path from 'node:path'
+import url, { fileURLToPath } from 'node:url'
 import {
   rolldownBuild as _rolldownBuild,
   normalizePath,
@@ -107,6 +110,25 @@ export function build(
   options: Omit<BuildOptions, 'onLog' | 'onwarn' | 'logLevel'>,
 ): Promise<RolldownOutput> {
   return _build({ ...options, onLog })
+}
+
+const require = createRequire(import.meta.url)
+
+/**
+ * Resolve the tsgo executable of `typescript-next`.
+ */
+export function getTsgoPath(): string {
+  const moduleUrl = import.meta.resolve('typescript-next')
+  // typescript-next's getExePath takes the Node modules as an argument
+  const getExePath: any = require(
+    path.join(path.dirname(fileURLToPath(moduleUrl)), 'getExePath.js'),
+  )
+  return (typeof getExePath === 'function' ? getExePath : getExePath.default)({
+    fs,
+    module,
+    path,
+    url,
+  })
 }
 
 /**

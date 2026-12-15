@@ -11,14 +11,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { dts } from '../src/index.ts'
-import { findSourceMapChunk, rolldownBuild } from './utils.ts'
+import { findSourceMapChunk, fixture, rolldownBuild } from './utils.ts'
 
-const fixture = path.resolve(import.meta.dirname, 'fixtures/content-mapper')
+const fixtureDir = fixture('content-mapper')
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'dts-content-mapper-')),
 )
 beforeEach(async () => {
-  await cp(fixture, root, { recursive: true })
+  await cp(fixtureDir, root, { recursive: true })
   await mkdir(path.join(root, 'node_modules'))
   await symlink(
     path.join(root, 'mapper'),

@@ -1,0 +1,104 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`codeSplitting 1`] = `
+"// entry.d.ts
+import { t as shared1 } from "./shared1-chunk-4GFHveN0.js";
+export declare const shared2 = "shared2";
+export { shared1 };
+// shared1-chunk-4GFHveN0.d.ts
+declare const shared1 = "shared1";
+export { shared1 as t };"
+`;
+
+exports[`entryFileNames > custom chunk name 2`] = `
+"// chunks/RNYvPRwl-types.d.ts
+interface User {
+  id: string;
+  name: string;
+}
+export { User as t };
+// input1.d.ts
+import { t as User } from "./chunks/RNYvPRwl-types.js";
+export interface ApiResponse {
+  data: User;
+}
+// input2.d.ts
+import { t as User } from "./chunks/RNYvPRwl-types.js";
+export interface UserWithAge extends User {
+  age: number;
+}"
+`;
+
+exports[`entryFileNames > default chunk name 1`] = `
+"// chunks/BBKVF6ft.d.ts
+interface Shared {
+  shared: string;
+}
+declare const shared: Shared;
+interface Input2 extends Shared {
+  input2: string;
+}
+declare const input2: Input2;
+export { input2 as n, Input2 as t };
+// input1.d.mts
+import { t as Input2 } from "./chunks/BBKVF6ft.js";
+export interface Input1 extends Input2 {
+  input1: string;
+}
+export declare const input1: Input1;
+// input2.d.mts
+import { n as input2, t as Input2 } from "./chunks/BBKVF6ft.js";
+export { Input2, input2 };"
+`;
+
+exports[`input alias 1`] = `
+"// input2-BBKVF6ft.d.ts
+interface Shared {
+  shared: string;
+}
+declare const shared: Shared;
+interface Input2 extends Shared {
+  input2: string;
+}
+declare const input2: Input2;
+export { input2 as n, Input2 as t };
+// input2-Cp1zUu5D.js
+// input2.ts
+const input2 = {
+	shared: "shared",
+	input2: "input2"
+};
+export { input2 as t };
+
+// output1.d.ts
+import { t as Input2 } from "./input2-BBKVF6ft.js";
+export interface Input1 extends Input2 {
+  input1: string;
+}
+export declare const input1: Input1;
+// output1.js
+import { t as input2 } from "./input2-Cp1zUu5D.js";
+// input1.ts
+const input1 = {
+	...input2,
+	input1: "input1"
+};
+export { input1 };
+
+// output2/index.d.ts
+import { n as input2, t as Input2 } from "../input2-BBKVF6ft.js";
+export { Input2, input2 };
+// output2/index.js
+export { t as input2 } from "../input2-Cp1zUu5D.js";
+"
+`;
+
+exports[`manualChunks 1`] = `
+"// entry.d.ts
+import { t as shared1 } from "./shared1-chunk-4GFHveN0.js";
+export declare const shared2 = "shared2";
+export { shared1 };
+// shared1-chunk-4GFHveN0.d.ts
+declare const shared1 = "shared1";
+export { shared1 as t };"
+`;

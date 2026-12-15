@@ -1,9 +1,9 @@
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { LanguageContext } from '../../src/custom-language.ts'
-import { createContext } from '../../src/tsc/context.ts'
-import { tscEmit } from '../../src/tsc/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture } from '../../tests/utils.ts'
+import { LanguageContext } from '../custom-language.ts'
+import { createContext } from './context.ts'
+import { tscEmit } from './index.ts'
 
 function getLibFile(target: 'esnext' | 'es2015') {
   const id = fixture('basic.ts')
