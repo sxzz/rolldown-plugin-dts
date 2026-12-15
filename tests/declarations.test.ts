@@ -9,11 +9,12 @@ test('basic', async () => {
 })
 
 test('tsx', async () => {
-  const { snapshot } = await rolldownBuild(fixture('declarations/tsx.tsx'), [
-    dts(),
-  ])
+  const { snapshot } = await rolldownBuild(
+    fixture('declarations/tsx.tsx'),
+    [dts()],
+    { external: ['react/jsx-runtime'] },
+  )
   expect(snapshot).toMatchSnapshot()
-  expect("Could not resolve 'react/jsx-runtime'").toHaveBeenWarned()
 })
 
 test('tree-shaking', async () => {

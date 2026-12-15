@@ -70,14 +70,11 @@ describe('volar', () => {
           dts({
             tsconfig: path.resolve(root, 'tsconfig.build.json'),
             dtsOnly: true,
-            vue: true,
+            tsc: { vue: true },
           }),
         ],
         { external, tsconfig: path.resolve(root, 'tsconfig.build.json') },
       )
-      expect(
-        'The top-level `vue` option is deprecated. Use `tsc.vue` instead.',
-      ).toHaveBeenWarned()
       expect(snapshot).not.toContain('@/App.vue')
       expect(snapshot).toContain('DefineComponent')
       expect(snapshot).toMatchSnapshot()
