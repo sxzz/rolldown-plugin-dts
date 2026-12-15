@@ -1,5 +1,6 @@
 import { b } from 'yuku'
 import { is } from 'yuku/utils'
+import { collectParams } from './dependency.ts'
 import { isRuntimeBindingVariableDeclaration } from './runtime-binding.ts'
 import {
   collectPatternIdentifiers,
@@ -9,8 +10,11 @@ import {
 import type {
   ChunkExportPlan,
   DeclarationInfo,
+  Dep,
+  ExportAliasMerge,
   InlineExportKind,
   ModuleExports,
+  TypeParams,
 } from './types.ts'
 import type { RenderedChunk, TransformPluginContext } from 'rolldown'
 import type * as t from 'yuku'
@@ -67,10 +71,10 @@ function collectTypeOnlyLocals(
   }
 }
 
-function collectDeclarationNames(node: t.Node): string[] {
+function collectDeclarationBindings(node: t.Node): t.Identifier[] {
   if (node.type === 'VariableDeclaration') {
     return node.declarations.flatMap((decl) =>
-      collectPatternIdentifiers(decl.id).map(({ name }) => name),
+      collectPatternIdentifiers(decl.id),
     )
   }
 
@@ -80,10 +84,177 @@ function collectDeclarationNames(node: t.Node): string[] {
     }
 
     const id = getIdFromTSEntityName(node.id)
-    return id.type === 'Identifier' ? [id.name] : []
+    return id.type === 'Identifier' ? [id] : []
   }
 
   return []
+}
+
+function collectDeclarationNames(node: t.Node): string[] {
+  return collectDeclarationBindings(node).map(({ name }) => name)
+}
+
+/** A declaration that `transform` turns into a binding of its own name */
+function isNamedDeclaration(node: t.Node): boolean {
+  if (node.type === 'TSImportEqualsDeclaration') return false
+  if (node.type === 'TSModuleDeclaration') return node.kind === 'namespace'
+  return node.type === 'TSDeclareFunction' || is.Declaration(node)
+}
+
+/**
+ * TypeScript lets a declaration and an `export { local as name }` share an
+ * exported name when their meanings differ, e.g. a type and a value:
+ *
+ * ```ts
+ * export interface Foo {}
+ * declare const foo: Foo
+ * export { foo as Foo }
+ * ```
+ *
+ * A JavaScript module can export a name only once, so the bundler would keep
+ * one of the two and drop the other. Renaming the local to the exported name
+ * merges them into one binding, which is the supported shape
+ * `export interface Foo {}` + `export declare const Foo: Foo`.
+ *
+ * The bindings and the export statements are rewritten here, the references
+ * by {@link renameDependencies} once they are collected.
+ */
+export function mergeExportAliases(
+  nodes: t.ProgramStatement[],
+): ExportAliasMerge | undefined {
+  const inlineNames = new Set<string>()
+  const locals = new Map<string, Array<{ decl: t.Node; id: t.Identifier }>>()
+
+  for (const node of nodes) {
+    const exported =
+      node.type === 'ExportNamedDeclaration' && !!node.declaration
+    const decl = exported ? node.declaration! : node
+    if (!isNamedDeclaration(decl)) continue
+
+    for (const id of collectDeclarationBindings(decl)) {
+      if (exported) inlineNames.add(id.name)
+
+      const bindings = locals.get(id.name)
+      if (bindings) bindings.push({ decl, id })
+      else locals.set(id.name, [{ decl, id }])
+    }
+  }
+  if (!inlineNames.size) return
+
+  const renames = new Map<string, string>()
+  const targets = new Set<string>()
+  let typeParamNames: Set<string> | undefined
+
+  for (const node of nodes) {
+    if (
+      node.type !== 'ExportNamedDeclaration' ||
+      node.declaration ||
+      node.source
+    ) {
+      continue
+    }
+
+    for (const specifier of node.specifiers) {
+      if (specifier.type !== 'ExportSpecifier') continue
+
+      const local = nameOf(specifier.local)
+      const exported = nameOf(specifier.exported)
+      if (
+        local === exported ||
+        !inlineNames.has(exported) ||
+        !locals.has(local) ||
+        renames.has(local) ||
+        renames.has(exported) ||
+        targets.has(local)
+      ) {
+        continue
+      }
+
+      // a type parameter of that name would capture the renamed references
+      typeParamNames ??= new Set(
+        nodes.flatMap((node) => collectParams(node).map(({ name }) => name)),
+      )
+      if (typeParamNames.has(exported)) continue
+
+      renames.set(local, exported)
+      targets.add(exported)
+    }
+  }
+  if (!renames.size) return
+
+  const merged = new Set<t.Node>()
+  for (const [local, exported] of renames) {
+    for (const { decl, id } of locals.get(local)!) {
+      id.name = exported
+      merged.add(decl)
+    }
+  }
+
+  for (const node of nodes) {
+    const ref =
+      node.type === 'ExportDefaultDeclaration'
+        ? node.declaration
+        : node.type === 'TSExportAssignment'
+          ? node.expression
+          : undefined
+    if (ref?.type === 'Identifier') {
+      ref.name = renames.get(ref.name) ?? ref.name
+      continue
+    }
+
+    if (
+      node.type !== 'ExportNamedDeclaration' ||
+      node.declaration ||
+      node.source
+    ) {
+      continue
+    }
+
+    node.specifiers = node.specifiers.filter((specifier) => {
+      if (
+        specifier.type !== 'ExportSpecifier' ||
+        specifier.local.type !== 'Identifier'
+      ) {
+        return true
+      }
+
+      const local = specifier.local.name
+      const renamed = renames.get(local)
+      if (!renamed) return true
+
+      if (nameOf(specifier.exported) === renamed) {
+        // The merged declarations export `renamed` themselves. A local that
+        // was exported inline keeps its own name as an alias instead.
+        if (!inlineNames.has(local)) return false
+        specifier.exported = { ...specifier.local }
+      } else if (specifier.exported === specifier.local) {
+        specifier.exported = { ...specifier.local }
+      }
+      specifier.local.name = renamed
+      return true
+    })
+  }
+
+  return { renames, merged }
+}
+
+/** Applies the renames of {@link mergeExportAliases} to collected references */
+export function renameDependencies(
+  deps: Dep[],
+  params: TypeParams,
+  renames: ReadonlyMap<string, string>,
+): void {
+  for (const dep of deps) {
+    let id: t.Node = dep
+    while (id.type === 'MemberExpression') id = id.object
+    if (id.type !== 'Identifier') continue
+
+    const renamed = renames.get(id.name)
+    // a type parameter shadows the binding
+    if (renamed && params.every(({ name }) => name !== id.name)) {
+      id.name = renamed
+    }
+  }
 }
 
 function isTypeOnlyExport(
