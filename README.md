@@ -295,10 +295,10 @@ Mark dependencies that use unsupported declaration syntax as external.
 
 ## Credits
 
-Inspired by
-[rollup-plugin-dts](https://github.com/Swatinem/rollup-plugin-dts), with an
-independent implementation. Its MIT-licensed test suite is used with
-permission.
+[rollup-plugin-dts](https://github.com/Swatinem/rollup-plugin-dts) (LGPL-3.0),
+with an independent implementation. The fixtures in `tests/rollup-plugin-dts`
+are derived from its test suite, used and relicensed under the MIT License with
+the permission of its author, Arpad Borsos (March 2025).
 
 ## Sponsors
 
