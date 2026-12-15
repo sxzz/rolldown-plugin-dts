@@ -11,6 +11,7 @@ import {
   RE_NODE_MODULES,
   RE_TS,
 } from './filename.ts'
+import { isFilePath } from './utils/path.ts'
 import type { OptionsResolved } from './options.ts'
 import type { Plugin, ResolvedId } from 'rolldown'
 
@@ -181,8 +182,4 @@ export function createDtsResolvePlugin({
 
     return dtsPath
   }
-}
-
-function isFilePath(id: string) {
-  return id.startsWith('.') || path.isAbsolute(id)
 }

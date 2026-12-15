@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { parse } from 'yuku'
 import { filename_dts_to, RE_DTS, RE_NODE_MODULES } from '../filename.ts'
+import { isFilePath } from '../utils/path.ts'
 import { resolveExportOrigin, type ExportOrigin } from './exports.ts'
 import { isRuntimeBindingVariableDeclaration } from './runtime-binding.ts'
 import { collectPatternIdentifiers, getIdFromTSEntityName } from './utils.ts'
@@ -34,7 +35,7 @@ export async function resolveAugmentation(
     return { specifier, raw: decl.id.raw, target: resolved.id, importer }
   }
 
-  if (isRelative(specifier)) {
+  if (isFilePath(specifier)) {
     context.warn(
       `\`declare module ${JSON.stringify(specifier)}\` in ${importer} cannot be resolved and is kept as-is.`,
     )
@@ -76,13 +77,13 @@ function getChunkSpecifier(
   info: AugmentationRenderInfo,
 ): string | undefined {
   const statement = `\`declare module ${JSON.stringify(specifier)}\` in ${importer}`
-  const relative = isRelative(specifier)
+  const filePath = isFilePath(specifier)
   const chunks = Object.values(info.chunks)
 
   const targetChunk = chunks.find((chunk) => chunk.moduleIds.includes(target))
   if (!targetChunk) {
     // A package name keeps augmenting the installed package, as before.
-    if (relative) {
+    if (filePath) {
       context.warn(
         `${statement} is kept as-is: ${target} is not bundled into any chunk.`,
       )
@@ -90,7 +91,7 @@ function getChunkSpecifier(
     return
   }
 
-  if (!relative && RE_NODE_MODULES.test(target)) {
+  if (!filePath && RE_NODE_MODULES.test(target)) {
     return context.error(
       `${statement} augments a package that is bundled into the output (${target}). The augmentation would not apply to the bundled copy. Mark the package as external.`,
     )
@@ -228,13 +229,4 @@ function collectAugmentedNames(decl: t.TSModuleDeclaration): string[] {
     }
   }
   return names
-}
-
-function isRelative(specifier: string): boolean {
-  return (
-    specifier === '.' ||
-    specifier === '..' ||
-    specifier.startsWith('./') ||
-    specifier.startsWith('../')
-  )
 }
