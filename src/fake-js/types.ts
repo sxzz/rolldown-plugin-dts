@@ -42,14 +42,21 @@ export interface ModuleAugmentation {
 }
 
 export interface ModuleExports {
-  typeOnlyLocals: Set<string>
-  exports: Map<string, boolean>
-  /** Exported name to the local binding it exports, if it exports one */
-  locals: Map<string, string>
-  /** Imports of the local bindings in `locals`, which do not declare them */
+  /** Names the module exports itself, i.e. not re-exported from a source */
+  exports: Map<string, ExportBinding>
+  /** Imports of the local bindings in `exports`, which do not declare them */
   imports: Map<string /* local */, ImportedBinding>
   reExports: ReExportInfo[]
   exportAlls: ExportAllInfo[]
+}
+
+export interface ExportBinding {
+  typeOnly: boolean
+  /**
+   * The local binding it exports, unset for `export * as ns from '...'` and
+   * `export default <expression>`
+   */
+  local?: string
 }
 
 export interface ImportedBinding {
