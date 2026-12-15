@@ -4,13 +4,7 @@ import { SourceMapConsumer } from '@jridgewell/source-map'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import {
-  build,
-  createLogger,
-  fixture,
-  rolldownBuild,
-  takeWarnings,
-} from '../utils.ts'
+import { build, fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 
 const tempDir = path.join(import.meta.dirname, '../temp')
 const input = fixture('generate/source-map/basic/index.ts')
@@ -125,24 +119,22 @@ test.each([true, false])(
               ),
           sourcemap: true,
           dtsOnly: true,
-          logger: createLogger(),
         }),
       ],
       output: { dir },
       write: true,
     })
 
-    const warning =
-      "The `tsgo` generator requires `compilerOptions.declarationMap: true` in your tsconfig file for source mappings. The plugin's `sourcemap` option does not override the tsconfig."
     if (declarationMap) {
-      expect(takeWarnings()).not.toContain(warning)
       const sourcemap = await readFile(
         path.resolve(dir, 'index.d.ts.map'),
         'utf8',
       )
       validateSourceMap(sourcemap)
     } else {
-      expect(warning).toHaveBeenWarned()
+      expect(takeWarnings()).toEqual([
+        "The `tsgo` generator requires `compilerOptions.declarationMap: true` in your tsconfig file for source mappings. The plugin's `sourcemap` option does not override the tsconfig.",
+      ])
     }
   },
 )
@@ -204,7 +196,9 @@ describe('default export binding', () => {
     })
 
     if (fixture === 'export-assignment') {
-      expect(`${fixture}.d.ts uses CommonJS dts syntax`).toHaveBeenWarned()
+      expect(takeWarnings()).toEqual([
+        expect.stringContaining(`${fixture}.d.ts uses CommonJS dts syntax`),
+      ])
     }
 
     const fileName = path.resolve(dir, `${fixture}.d.ts`)

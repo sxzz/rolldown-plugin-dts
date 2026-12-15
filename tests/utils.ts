@@ -28,93 +28,59 @@ export function fixture(...paths: string[]): string {
 }
 
 //#region logs
-// Warnings reach users through three channels: Rolldown logs (`this.warn`),
-// the `logger` option of the plugin, and `console.warn`. All of them are
-// recorded here, so a test asserts a warning the same way whichever channel
-// emits it.
+// Every warning and error of a test has to be asserted, whichever channel
+// emits it: Rolldown logs of `rolldownBuild` and `build`, `console` (spied in
+// `tests/setup.ts`), or the logger of `createLogger`.
 
-export type RecordedLogLevel = 'warn' | 'error'
-
-export interface RecordedLog {
-  level: RecordedLogLevel
-  /**
-   * - `rolldown`: passed to `onLog` of `rolldownBuild` or `build`
-   * - `logger`: passed to a logger of `createLogger`
-   * - `console`: `console.warn` or `console.error`
-   */
-  source: 'rolldown' | 'logger' | 'console'
-  message: string
-  code?: string
-  asserted: boolean
-  /** Returned by `takeWarnings` already. */
-  taken: boolean
+export const recordedLogs: { warnings: string[]; errors: string[] } = {
+  warnings: [],
+  errors: [],
 }
-
-/**
- * Warnings and errors of the current test. `tests/setup.ts` fails the test if
- * any of them is not asserted.
- */
-export const recordedLogs: RecordedLog[] = []
 
 /**
  * Warnings that `resolveOptions` emits only once per module instance, i.e. once
  * per test file. They depend on the order of tests rather than on a single
- * test, so they don't have to be asserted (but `takeWarnings` returns them).
+ * test, so they are not recorded.
  */
 const ONCE_PER_FILE_WARNINGS = [
   'TypeScript Go is experimental.',
   'tsrs support is highly experimental',
 ]
 
-export function recordLog(
-  level: RecordedLogLevel,
-  source: RecordedLog['source'],
-  message: string,
-  code?: string,
-): void {
-  const asserted =
-    level === 'warn' &&
-    ONCE_PER_FILE_WARNINGS.some((warning) => message.includes(warning))
-  recordedLogs.push({ level, source, message, code, asserted, taken: false })
-}
-
-export function formatLog(log: RecordedLog): string {
-  return `[${log.source} ${log.level}${log.code ? ` ${log.code}` : ''}] ${log.message}`
+export function recordLog(level: 'warn' | 'error', message: string): void {
+  if (level === 'error') {
+    recordedLogs.errors.push(message)
+  } else if (ONCE_PER_FILE_WARNINGS.every((w) => !message.includes(w))) {
+    recordedLogs.warnings.push(message)
+  }
 }
 
 /**
- * Returns the messages of the warnings recorded since the last call, and marks
- * them as asserted. Use it to assert the exact list of warnings, e.g.
- * `expect(takeWarnings()).toEqual([])` right after a build.
+ * Returns the warnings recorded since the last call, with normalized paths.
+ * `tests/setup.ts` fails the test if any warning is left untaken, so assert
+ * the exact list, e.g. `expect(takeWarnings()).toEqual([...])`.
  */
 export function takeWarnings(): string[] {
-  return recordedLogs
-    .filter((log) => log.level === 'warn' && !log.taken)
-    .map((log) => {
-      log.asserted = log.taken = true
-      return normalizePath(log.message)
-    })
+  return recordedLogs.warnings
+    .splice(0)
+    .map((message) => normalizePath(message))
 }
 
 /**
- * A `logger` option for the plugin that records warnings and errors like the
- * other channels. `info` is a mock, which tests may inspect but never have to.
+ * A `logger` option for unit tests of `resolveOptions`, which records warnings
+ * and errors. `info` is a mock, which tests may inspect but never have to.
  */
 export function createLogger(): Logger & { info: Mock<Logger['info']> } {
   return {
     info: vi.fn(),
-    warn: (...args) => recordLog('warn', 'logger', format(...args)),
-    error: (...args) => recordLog('error', 'logger', format(...args)),
+    warn: (...args) => recordLog('warn', format(...args)),
+    error: (...args) => recordLog('error', format(...args)),
   }
 }
 
-/**
- * Collects the warnings of Rolldown, ignoring `info` and `debug` logs.
- */
+/** Records the warnings of Rolldown, ignoring `info` and `debug` logs. */
 function onLog(level: string, log: RollupLog): void {
-  if (level === 'warn') {
-    recordLog('warn', 'rolldown', log.message, log.code)
-  }
+  if (level === 'warn') recordLog('warn', log.message)
 }
 
 //#endregion
@@ -125,7 +91,7 @@ type TestInputOptions = Omit<InputOptions, 'onLog' | 'onwarn' | 'logLevel'>
  * Builds with Rolldown and returns the output chunks and their snapshot.
  *
  * Unlike `rolldownBuild` of `@sxzz/test-utils`, every warning is collected,
- * and must be asserted with `toHaveBeenWarned` or `takeWarnings`.
+ * and must be asserted with `takeWarnings`.
  */
 export function rolldownBuild(
   input: InputOption,

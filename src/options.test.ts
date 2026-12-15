@@ -211,15 +211,15 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
       tsrs: { runExternalCode: true },
       logger: createLogger(),
     })
-    expect(
+    expect(takeWarnings()).toEqual([
       "The `tsrs` options are ignored because the inferred generator is `tsgo`. Set `generator: 'tsrs'` to apply them, or `generator: 'tsgo'` to silence this warning.",
-    ).toHaveBeenWarned()
-    takeWarnings()
+      expect.stringContaining('TypeScript 7.0 is deprecated'),
+    ])
 
     resolveOptions({ tsconfig: TSCONFIG, tsrs: {}, logger: createLogger() })
-    expect(takeWarnings()).not.toContainEqual(
-      expect.stringContaining('are ignored'),
-    )
+    expect(takeWarnings()).toEqual([
+      expect.stringContaining('TypeScript 7.0 is deprecated'),
+    ])
 
     resolveOptions({
       tsconfig: TSCONFIG,
@@ -265,9 +265,7 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
       logger: createLogger(),
     })
     expect(resolved.tsgo.path).toBeUndefined()
-    expect(takeWarnings()).not.toContainEqual(
-      expect.stringContaining('deprecated'),
-    )
+    expect(takeWarnings()).toEqual([])
     expect(createGenerator(resolved, () => undefined)).toBeInstanceOf(
       TsgoGenerator,
     )
@@ -657,7 +655,9 @@ describe('resolve generator', () => {
       }
       const resolved = resolveOptions(options)
       expect(resolved.generator).toBe(expected)
-      if (warning) expect(warning).toHaveBeenWarned()
+      expect(takeWarnings()).toEqual(
+        warning ? [expect.stringContaining(warning)] : [],
+      )
       if (expected === 'tsgo') {
         expect(resolved.tsgo.path).toBe(tsgo?.path)
       }

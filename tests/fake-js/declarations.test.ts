@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 
 test('basic', async () => {
   const { snapshot } = await rolldownBuild(
@@ -268,7 +268,9 @@ test('import = syntax', async () => {
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
-  expect('import-equals.d.ts uses CommonJS dts syntax').toHaveBeenWarned()
+  expect(takeWarnings()).toEqual([
+    expect.stringContaining('import-equals.d.ts uses CommonJS dts syntax'),
+  ])
 })
 
 test('declaration with export', async () => {

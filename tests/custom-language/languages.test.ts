@@ -3,7 +3,7 @@ import path from 'node:path'
 import { getLanguagePlugin } from '@astrojs/ts-plugin/dist/language.js'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 import type { CustomLanguage } from '../../src/custom-language.ts'
 
 const require = createRequire(import.meta.url)
@@ -129,9 +129,11 @@ describe('volar', () => {
     expect(snapshot).toMatchSnapshot()
     expect(snapshot).toContain('declare const foo: string')
     // `convert-custom-to-ts` returns no source map
-    expect(
-      'a plugin (convert-custom-to-ts) was used to transform files',
-    ).toHaveBeenWarned()
+    expect(takeWarnings()).toEqual([
+      expect.stringContaining(
+        'a plugin (convert-custom-to-ts) was used to transform files',
+      ),
+    ])
   })
 })
 
