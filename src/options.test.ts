@@ -2,7 +2,8 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { normalizePath } from '@sxzz/test-utils'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
+import { createLogger, takeWarnings } from '../tests/utils.ts'
 import {
   createGenerator,
   TsgoCliGenerator,
@@ -143,6 +144,8 @@ interface Fixture {
   tsconfig?: string
   expected: string
   isThrow?: boolean
+  /** A warning that resolving the options emits */
+  warning?: string
 }
 
 function formatTitle(fixture: Fixture): string {
@@ -175,25 +178,19 @@ function formatTitle(fixture: Fixture): string {
 }
 
 describe('TypeScript 7.0 CLI backend (deprecated)', () => {
-  const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
-
   test.each([undefined, 'tsgo' as const])(
     'uses the tsgo CLI with a deprecation warning (generator=%s)',
     (generator) => {
       mockInstalled([7, false])
-      const log = logger()
       const resolved = resolveOptions({
         tsconfig: TSCONFIG,
         generator,
-        logger: log,
+        logger: createLogger(),
       })
       expect(resolved.generator).toBe('tsgo')
       expect(resolved.tsgo.path).toBe(TSGO_EXE)
       // The deprecation replaces the generic experimental warning.
-      expect(log.warn).toHaveBeenCalledOnce()
-      expect(log.warn).toHaveBeenCalledWith(
-        expect.stringContaining('deprecated'),
-      )
+      expect(takeWarnings()).toEqual([expect.stringContaining('deprecated')])
       expect(createGenerator(resolved, () => undefined)).toBeInstanceOf(
         TsgoCliGenerator,
       )
@@ -209,30 +206,28 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
 
   test('warns when options of a generator that is not inferred are ignored', () => {
     mockInstalled([7, false])
-    const log = logger()
     resolveOptions({
       tsconfig: TSCONFIG,
       tsrs: { runExternalCode: true },
-      logger: log,
+      logger: createLogger(),
     })
-    expect(log.warn).toHaveBeenCalledWith(
+    expect(
       "The `tsrs` options are ignored because the inferred generator is `tsgo`. Set `generator: 'tsrs'` to apply them, or `generator: 'tsgo'` to silence this warning.",
-    )
+    ).toHaveBeenWarned()
+    takeWarnings()
 
-    const empty = logger()
-    resolveOptions({ tsconfig: TSCONFIG, tsrs: {}, logger: empty })
-    expect(empty.warn).not.toHaveBeenCalledWith(
+    resolveOptions({ tsconfig: TSCONFIG, tsrs: {}, logger: createLogger() })
+    expect(takeWarnings()).not.toContainEqual(
       expect.stringContaining('are ignored'),
     )
 
-    const explicit = logger()
     resolveOptions({
       tsconfig: TSCONFIG,
       generator: 'oxc',
       tsgo: { vfs: true },
-      logger: explicit,
+      logger: createLogger(),
     })
-    expect(explicit.warn).not.toHaveBeenCalled()
+    expect(takeWarnings()).toEqual([])
   })
 
   test('does not support custom languages', () => {
@@ -241,7 +236,7 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
       resolveOptions({
         tsconfig: TSCONFIG,
         customLanguages: [plainLanguage],
-        logger: logger(),
+        logger: createLogger(),
       }),
     ).toThrow('does not support custom languages')
   })
@@ -265,10 +260,12 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
 
   test('TypeScript 7.1 does not use the CLI backend', () => {
     mockInstalled(['next', false])
-    const log = logger()
-    const resolved = resolveOptions({ tsconfig: TSCONFIG, logger: log })
+    const resolved = resolveOptions({
+      tsconfig: TSCONFIG,
+      logger: createLogger(),
+    })
     expect(resolved.tsgo.path).toBeUndefined()
-    expect(log.warn).not.toHaveBeenCalledWith(
+    expect(takeWarnings()).not.toContainEqual(
       expect.stringContaining('deprecated'),
     )
     expect(createGenerator(resolved, () => undefined)).toBeInstanceOf(
@@ -347,14 +344,31 @@ describe('resolve generator', () => {
 
     //#region generator settings do not select the generator
     { oxc: {}, expected: 'tsc' },
-    { oxc: { stripInternal: true }, expected: 'tsc' },
+    {
+      oxc: { stripInternal: true },
+      expected: 'tsc',
+      warning:
+        'The `oxc` options are ignored because the inferred generator is `tsc`',
+    },
     { tsgo: {}, expected: 'tsc' },
-    { tsgo: { path: '/bin/tsgo' }, expected: 'tsc' },
-    { tsgo: { vfs: true }, expected: 'tsc' },
+    {
+      tsgo: { path: '/bin/tsgo' },
+      expected: 'tsc',
+      warning:
+        'The `tsgo` options are ignored because the inferred generator is `tsc`',
+    },
+    {
+      tsgo: { vfs: true },
+      expected: 'tsc',
+      warning:
+        'The `tsgo` options are ignored because the inferred generator is `tsc`',
+    },
     {
       installed: [6, 'next'],
       tsgo: { moduleUrl: CUSTOM_MODULE_URL },
       expected: 'tsc',
+      warning:
+        'The `tsgo` options are ignored because the inferred generator is `tsc`',
     },
     {
       installed: ['next', false],
@@ -618,10 +632,11 @@ describe('resolve generator', () => {
         tsconfig,
         expected,
         isThrow,
+        warning,
       },
     ) => {
       mockInstalled(installed)
-      const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+      const logger = createLogger()
       const options: Options = {
         tsconfig: tsconfig ?? false,
         compilerOptions: {
@@ -642,6 +657,7 @@ describe('resolve generator', () => {
       }
       const resolved = resolveOptions(options)
       expect(resolved.generator).toBe(expected)
+      if (warning) expect(warning).toHaveBeenWarned()
       if (expected === 'tsgo') {
         expect(resolved.tsgo.path).toBe(tsgo?.path)
       }
@@ -668,11 +684,12 @@ describe('resolve generator', () => {
 
 test('deprecated options map to dtsOnly', () => {
   for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
-    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
-    expect(resolveOptions({ [key]: true, logger }).dtsOnly).toBe(true)
-    expect(logger.warn).toHaveBeenCalledWith(
+    expect(
+      resolveOptions({ [key]: true, logger: createLogger() }).dtsOnly,
+    ).toBe(true)
+    expect(takeWarnings()).toEqual([
       `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
-    )
+    ])
   }
 })
 
@@ -686,8 +703,12 @@ test('dtsOnly rejects entry', () => {
       resolveOptions({
         ...options,
         entry: 'src/*.ts',
-        logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+        logger: createLogger(),
       }),
     ).toThrow('The `entry` option cannot be combined with `dtsOnly`')
   }
+  expect(takeWarnings()).toEqual([
+    'The `dtsInput` option is deprecated. Use `dtsOnly` instead.',
+    'The `emitDtsOnly` option is deprecated. Use `dtsOnly` instead.',
+  ])
 })

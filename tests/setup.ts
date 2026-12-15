@@ -8,33 +8,18 @@ import {
   type RecordedLogLevel,
 } from './utils.ts'
 
-/**
- * Warnings that `resolveOptions` emits only once per module instance, i.e. once
- * per test file. They depend on the order of tests rather than on a single test,
- * so they are not required to be asserted.
- */
-const ONCE_PER_FILE_WARNINGS = [
-  'TypeScript Go is experimental.',
-  'tsrs support is highly experimental',
-]
-
 // `info` and `debug` logs are ignored, while every warning and error has to be
-// asserted. Rolldown logs are collected by `rolldownBuild` in `./utils.ts`.
+// asserted. Rolldown logs and the `logger` option are recorded by helpers in
+// `./utils.ts`, see `recordLog`.
 beforeEach(() => {
   recordedLogs.length = 0
   for (const level of ['info', 'debug'] as const) {
     vi.spyOn(console, level).mockImplementation(() => {})
   }
   for (const level of ['warn', 'error'] as const) {
-    vi.spyOn(console, level).mockImplementation((...args) => {
-      const message = format(...args)
-      if (
-        level === 'warn' &&
-        ONCE_PER_FILE_WARNINGS.some((warning) => message.includes(warning))
-      )
-        return
-      recordLog(level, 'console', message)
-    })
+    vi.spyOn(console, level).mockImplementation((...args) =>
+      recordLog(level, 'console', format(...args)),
+    )
   }
 })
 
@@ -63,8 +48,9 @@ declare module 'vitest' {
     T = unknown,
   > {
     /**
-     * Asserts that a warning containing (or matching) the message was logged by
-     * Rolldown or `console.warn`, and marks every such warning as asserted.
+     * Asserts that a warning containing (or matching) the message was emitted
+     * through any channel (Rolldown log, `logger` option or `console.warn`),
+     * and marks every such warning as asserted.
      */
     toHaveBeenWarned: () => R
     /** Like `toHaveBeenWarned`, for `console.error`. */

@@ -2,9 +2,15 @@ import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { SourceMapConsumer } from '@jridgewell/source-map'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
-import { beforeAll, describe, expect, test, vi } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 import { dts } from '../src/index.ts'
-import { build, fixture, rolldownBuild, takeWarnings } from './utils.ts'
+import {
+  build,
+  createLogger,
+  fixture,
+  rolldownBuild,
+  takeWarnings,
+} from './utils.ts'
 
 const tempDir = path.join(import.meta.dirname, 'temp')
 const input = fixture('source-map/basic/index.ts')
@@ -106,7 +112,6 @@ test.each([true, false])(
   'tsgo sourcemap with tsconfig declarationMap=%s',
   async (declarationMap) => {
     const dir = path.join(tempDir, `source-map-tsgo-${declarationMap}`)
-    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
     await build({
       input,
       plugins: [
@@ -118,7 +123,7 @@ test.each([true, false])(
             : fixture('source-map/basic/tsconfig-no-declaration-map.json'),
           sourcemap: true,
           dtsOnly: true,
-          logger,
+          logger: createLogger(),
         }),
       ],
       output: { dir },
@@ -128,14 +133,14 @@ test.each([true, false])(
     const warning =
       "The `tsgo` generator requires `compilerOptions.declarationMap: true` in your tsconfig file for source mappings. The plugin's `sourcemap` option does not override the tsconfig."
     if (declarationMap) {
-      expect(logger.warn).not.toHaveBeenCalledWith(warning)
+      expect(takeWarnings()).not.toContain(warning)
       const sourcemap = await readFile(
         path.resolve(dir, 'index.d.ts.map'),
         'utf8',
       )
       validateSourceMap(sourcemap)
     } else {
-      expect(logger.warn).toHaveBeenCalledWith(warning)
+      expect(warning).toHaveBeenWarned()
     }
   },
 )

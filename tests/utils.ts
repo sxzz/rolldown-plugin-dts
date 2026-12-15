@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import module, { createRequire } from 'node:module'
 import path from 'node:path'
 import url, { fileURLToPath } from 'node:url'
+import { format } from 'node:util'
 import {
   rolldownBuild as _rolldownBuild,
   normalizePath,
@@ -16,6 +17,8 @@ import {
   type RolldownOutput,
   type RollupLog,
 } from 'rolldown'
+import { vi, type Mock } from 'vitest'
+import type { Logger } from '../src/index.ts'
 
 /**
  * Resolve a path inside `tests/fixtures`
@@ -25,16 +28,26 @@ export function fixture(...paths: string[]): string {
 }
 
 //#region logs
+// Warnings reach users through three channels: Rolldown logs (`this.warn`),
+// the `logger` option of the plugin, and `console.warn`. All of them are
+// recorded here, so a test asserts a warning the same way whichever channel
+// emits it.
 
 export type RecordedLogLevel = 'warn' | 'error'
 
 export interface RecordedLog {
   level: RecordedLogLevel
-  /** `rolldown` for logs passed to `onLog`, `console` for direct calls. */
-  source: 'rolldown' | 'console'
+  /**
+   * - `rolldown`: passed to `onLog` of `rolldownBuild` or `build`
+   * - `logger`: passed to a logger of `createLogger`
+   * - `console`: `console.warn` or `console.error`
+   */
+  source: 'rolldown' | 'logger' | 'console'
   message: string
   code?: string
   asserted: boolean
+  /** Returned by `takeWarnings` already. */
+  taken: boolean
 }
 
 /**
@@ -43,13 +56,26 @@ export interface RecordedLog {
  */
 export const recordedLogs: RecordedLog[] = []
 
+/**
+ * Warnings that `resolveOptions` emits only once per module instance, i.e. once
+ * per test file. They depend on the order of tests rather than on a single
+ * test, so they don't have to be asserted (but `takeWarnings` returns them).
+ */
+const ONCE_PER_FILE_WARNINGS = [
+  'TypeScript Go is experimental.',
+  'tsrs support is highly experimental',
+]
+
 export function recordLog(
   level: RecordedLogLevel,
   source: RecordedLog['source'],
   message: string,
   code?: string,
 ): void {
-  recordedLogs.push({ level, source, message, code, asserted: false })
+  const asserted =
+    level === 'warn' &&
+    ONCE_PER_FILE_WARNINGS.some((warning) => message.includes(warning))
+  recordedLogs.push({ level, source, message, code, asserted, taken: false })
 }
 
 export function formatLog(log: RecordedLog): string {
@@ -57,17 +83,29 @@ export function formatLog(log: RecordedLog): string {
 }
 
 /**
- * Returns the messages of the warnings that have not been asserted yet, and
- * marks them as asserted. Use it to assert the exact list of warnings, e.g.
+ * Returns the messages of the warnings recorded since the last call, and marks
+ * them as asserted. Use it to assert the exact list of warnings, e.g.
  * `expect(takeWarnings()).toEqual([])` right after a build.
  */
 export function takeWarnings(): string[] {
   return recordedLogs
-    .filter((log) => log.level === 'warn' && !log.asserted)
+    .filter((log) => log.level === 'warn' && !log.taken)
     .map((log) => {
-      log.asserted = true
+      log.asserted = log.taken = true
       return normalizePath(log.message)
     })
+}
+
+/**
+ * A `logger` option for the plugin that records warnings and errors like the
+ * other channels. `info` is a mock, which tests may inspect but never have to.
+ */
+export function createLogger(): Logger & { info: Mock<Logger['info']> } {
+  return {
+    info: vi.fn(),
+    warn: (...args) => recordLog('warn', 'logger', format(...args)),
+    error: (...args) => recordLog('error', 'logger', format(...args)),
+  }
 }
 
 /**
