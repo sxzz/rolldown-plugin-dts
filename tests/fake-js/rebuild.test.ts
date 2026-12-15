@@ -2,8 +2,8 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { fixture, rolldownBuild } from './utils.ts'
+import { dts } from '../../src/index.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 import type { Plugin, TransformResult } from 'rolldown'
 
 test('file doc comment removed before a rebuild', async () => {

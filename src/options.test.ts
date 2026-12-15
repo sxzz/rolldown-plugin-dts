@@ -3,7 +3,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { normalizePath } from '@sxzz/test-utils'
 import { afterEach, describe, expect, test } from 'vitest'
-import { createLogger, takeWarnings } from '../tests/utils.ts'
+import { createLogger, fixture, takeWarnings } from '../tests/utils.ts'
 import {
   createGenerator,
   TsgoCliGenerator,
@@ -711,4 +711,32 @@ test('dtsOnly rejects entry', () => {
     'The `dtsInput` option is deprecated. Use `dtsOnly` instead.',
     'The `emitDtsOnly` option is deprecated. Use `dtsOnly` instead.',
   ])
+})
+
+describe.each([
+  ['tsgo', import.meta.resolve('typescript-next')],
+  ['tsrs', import.meta.resolve('tsrs')],
+] as const)('%s', (compiler, moduleUrl) => {
+  // The tsconfig configures content mappers.
+  const options: Options = {
+    generator: compiler,
+    tsconfig: fixture('content-mapper/tsconfig.json'),
+    dtsOnly: true,
+    logger: createLogger(),
+  }
+
+  test('content mappers require external code permission', () => {
+    expect(() =>
+      resolveOptions({ ...options, [compiler]: { moduleUrl } }),
+    ).toThrow(`${compiler}.runExternalCode`)
+  })
+
+  test('content mappers reject VFS', () => {
+    expect(() =>
+      resolveOptions({
+        ...options,
+        [compiler]: { moduleUrl, runExternalCode: true, vfs: true },
+      }),
+    ).toThrow(`${compiler}.vfs`)
+  })
 })

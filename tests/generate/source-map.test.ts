@@ -3,16 +3,16 @@ import path from 'node:path'
 import { SourceMapConsumer } from '@jridgewell/source-map'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
 import { beforeAll, describe, expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
+import { dts } from '../../src/index.ts'
 import {
   build,
   createLogger,
   fixture,
   rolldownBuild,
   takeWarnings,
-} from './utils.ts'
+} from '../utils.ts'
 
-const tempDir = path.join(import.meta.dirname, 'temp')
+const tempDir = path.join(import.meta.dirname, '../temp')
 const input = fixture('source-map/basic/index.ts')
 const tsconfig = fixture('source-map/basic/tsconfig.json')
 const tsgoModuleUrl = import.meta.resolve('typescript-next')

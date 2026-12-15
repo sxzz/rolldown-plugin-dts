@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { fixture, rolldownBuild } from './utils.ts'
+import { dts } from '../../src/index.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 
 test('basic', async () => {
   const { snapshot } = await rolldownBuild(fixture('common/basic.ts'), [dts()])

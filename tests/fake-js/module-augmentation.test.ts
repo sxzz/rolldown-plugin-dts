@@ -4,8 +4,8 @@ import path from 'node:path'
 import { normalizePath } from '@sxzz/test-utils'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
-import { dts, type Options } from '../src/index.ts'
-import { fixture, rolldownBuild, takeWarnings } from './utils.ts'
+import { dts, type Options } from '../../src/index.ts'
+import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 import type { InputOption, OutputOptions, RolldownOutput } from 'rolldown'
 
 async function build(

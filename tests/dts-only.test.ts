@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { dts } from '../src/index.ts'
 import { fixture, rolldownBuild } from './utils.ts'
 
@@ -83,4 +83,285 @@ test('dtsOnly keeps global augmentations of side-effect imports', async () => {
   )
   expect(snapshot).toContain('second2: Second')
   expect(snapshot).toContain('declare module "foobar"')
+})
+
+describe('dts input', () => {
+  test('input array', async () => {
+    const { snapshot, chunks } = await rolldownBuild(
+      [fixture('dts-input/dts-input.d.ts')],
+      [dts({ dtsOnly: true })],
+      {},
+    )
+    expect(chunks[0].fileName).toBe('dts-input.d.ts')
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('input object', async () => {
+    const { snapshot, chunks } = await rolldownBuild(
+      { index: fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+    )
+    expect(chunks[0].fileName).toBe('index.d.ts')
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('.d in chunk name', async () => {
+    const { chunks } = await rolldownBuild(
+      { 'index.d': fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+    )
+    expect(chunks[0].fileName).toBe('index.d.ts')
+  })
+
+  test('full extension in chunk name', async () => {
+    const { chunks } = await rolldownBuild(
+      { 'index.d.mts': fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+    )
+    expect(chunks[0].fileName).toBe('index.d.mts')
+  })
+
+  test('custom entryFileNames with .d', async () => {
+    const { chunks } = await rolldownBuild(
+      { index: fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        entryFileNames: '[name].d.cts',
+      },
+    )
+    expect(chunks[0].fileName).toBe('index.d.cts')
+  })
+
+  test('custom entryFileNames without .d', async () => {
+    const { chunks } = await rolldownBuild(
+      [fixture('dts-input/dts-input.d.ts')],
+      [dts({ dtsOnly: true })],
+      {},
+      { entryFileNames: '[name].mts' },
+    )
+    expect(chunks[0].fileName).toBe('dts-input.d.mts')
+  })
+
+  test('custom entryFileNames function', async () => {
+    const { chunks } = await rolldownBuild(
+      { index: fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        entryFileNames: () => '[name].mts',
+      },
+    )
+    expect(chunks[0].fileName).toBe('index.d.mts')
+  })
+
+  test('invalid entryFileNames gets overridden with stripped .d', async () => {
+    const { chunks } = await rolldownBuild(
+      { 'index.d': fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+      {},
+      { entryFileNames: '[name].invalid' },
+    )
+    expect(chunks[0].fileName).toBe('index.d.ts')
+  })
+
+  test('invalid entryFileNames gets overridden and preserves subextension', async () => {
+    const { chunks } = await rolldownBuild(
+      { 'index.asdf': fixture('dts-input/dts-input.d.ts') },
+      [dts({ dtsOnly: true })],
+      {},
+      { entryFileNames: '[name].invalid' },
+    )
+    expect(chunks[0].fileName).toBe('index.asdf.d.ts')
+  })
+
+  test('default chunk name', async () => {
+    const { snapshot, chunks } = await rolldownBuild(
+      [
+        fixture('dts-input/multi-input/input1.d.ts'),
+        fixture('dts-input/multi-input/input2.d.ts'),
+      ],
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        entryFileNames: '[name].mts',
+      },
+    )
+
+    const chunkNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(chunkNames).toMatchInlineSnapshot(`
+      [
+        "input1.d.mts",
+        "input2.d.mts",
+        "types-RNYvPRwl.d.ts",
+      ]
+    `)
+
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('custom chunk name', async () => {
+    const { snapshot, chunks } = await rolldownBuild(
+      [
+        fixture('dts-input/multi-input/input1.d.ts'),
+        fixture('dts-input/multi-input/input2.d.ts'),
+      ],
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        chunkFileNames: 'chunks/[hash]-[name].ts',
+      },
+    )
+
+    const chunkNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(chunkNames).toMatchInlineSnapshot(`
+      [
+        "chunks/RNYvPRwl-types.d.ts",
+        "input1.d.ts",
+        "input2.d.ts",
+      ]
+    `)
+
+    expect(snapshot).toMatchSnapshot()
+  })
+})
+
+describe('entryFileNames', () => {
+  test('default chunk name', async () => {
+    const { chunks, snapshot } = await rolldownBuild(
+      [fixture('output/alias/input1.ts'), fixture('output/alias/input2.ts')],
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        entryFileNames: '[name].mjs',
+        chunkFileNames: 'chunks/[hash].js',
+      },
+    )
+    expect(snapshot).toMatchSnapshot()
+
+    const chunkNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(chunkNames.toSorted()).toEqual([
+      expect.stringMatching(/^chunks\/.+\.d\.ts$/),
+      'input1.d.mts',
+      'input2.d.mts',
+    ])
+  })
+
+  test('custom chunk name', async () => {
+    const { snapshot, chunks } = await rolldownBuild(
+      [
+        fixture('dts-input/multi-input/input1.d.ts'),
+        fixture('dts-input/multi-input/input2.d.ts'),
+      ],
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        chunkFileNames: 'chunks/[hash]-[name].js',
+      },
+    )
+
+    const chunkNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(chunkNames).toMatchInlineSnapshot(`
+      [
+        "chunks/RNYvPRwl-types.d.ts",
+        "input1.d.ts",
+        "input2.d.ts",
+      ]
+    `)
+
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  test('respects dts extension from a naming function in unbundled dts-only builds', async () => {
+    const { chunks } = await rolldownBuild(
+      {
+        cache: fixture('output/dts-only-out-extension/cache.ts'),
+        event: fixture('output/dts-only-out-extension/event.ts'),
+      },
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        preserveModules: true,
+        entryFileNames: (chunk) =>
+          `[name]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`,
+        chunkFileNames: (chunk) =>
+          `[name]-[hash]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`,
+      },
+    )
+
+    expect(chunks.map((chunk) => chunk.fileName).toSorted()).toStrictEqual([
+      'cache.d.ts',
+      'error-shape.d.ts',
+      'event.d.ts',
+    ])
+
+    for (const fileName of ['cache.d.ts', 'event.d.ts']) {
+      const chunk = chunks.find((chunk) => chunk.fileName === fileName)
+      expect(chunk?.type).toBe('chunk')
+      if (chunk?.type === 'chunk') {
+        expect(chunk.code).toContain('from "./error-shape.js"')
+      }
+    }
+  })
+
+  test('passes `.d` chunk names to naming functions in dts-only builds', async () => {
+    const names: string[] = []
+    const { chunks } = await rolldownBuild(
+      {
+        cache: fixture('output/dts-only-out-extension/cache.ts'),
+        event: fixture('output/dts-only-out-extension/event.ts'),
+      },
+      [dts({ dtsOnly: true })],
+      {},
+      {
+        entryFileNames: (chunk) => {
+          names.push(chunk.name)
+          return `[name]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`
+        },
+        chunkFileNames: (chunk) => {
+          names.push(chunk.name)
+          return `[name]-[hash]${chunk.name.endsWith('.d') ? '.d.ts' : '.mjs'}`
+        },
+      },
+    )
+
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.every((name) => name.endsWith('.d'))).toBe(true)
+
+    const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
+    expect(fileNames).toHaveLength(3)
+    expect(fileNames[0]).toBe('cache.d.ts')
+    expect(fileNames[1]).toMatch(/^error-shape-[\w-]+\.d\.ts$/)
+    expect(fileNames[2]).toBe('event.d.ts')
+  })
+})
+
+test('manualChunks', async () => {
+  const { snapshot, chunks } = await rolldownBuild(
+    fixture('output/manual-chunk/entry.ts'),
+    [dts({ dtsOnly: true })],
+    {},
+    {
+      manualChunks(id) {
+        if (id.includes('shared1')) return 'shared1-chunk.d'
+      },
+    },
+  )
+  expect(snapshot).toMatchSnapshot()
+  expect(chunks).toHaveLength(2)
+})
+
+test('codeSplitting', async () => {
+  const { snapshot, chunks } = await rolldownBuild(
+    fixture('output/manual-chunk/entry.ts'),
+    [dts({ dtsOnly: true })],
+    {},
+    {
+      codeSplitting: {
+        groups: [{ test: /shared1/, name: 'shared1-chunk.d' }],
+      },
+    },
+  )
+  expect(snapshot).toMatchSnapshot()
+  expect(chunks).toHaveLength(2)
 })

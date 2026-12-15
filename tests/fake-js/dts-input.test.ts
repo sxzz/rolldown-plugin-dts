@@ -1,22 +1,9 @@
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { fixture, rolldownBuild, takeWarnings } from './utils.ts'
-
-const dirname = path.dirname(fileURLToPath(import.meta.url))
+import { dts } from '../../src/index.ts'
+import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 
 describe('dts input', () => {
-  test('input array', async () => {
-    const { snapshot, chunks } = await rolldownBuild(
-      [fixture('dts-input/dts-input.d.ts')],
-      [dts({ dtsOnly: true })],
-      {},
-    )
-    expect(chunks[0].fileName).toBe('dts-input.d.ts')
-    expect(snapshot).toMatchSnapshot()
-  })
-
   test('binding patterns in variable declarations', async () => {
     const { snapshot } = await rolldownBuild(
       [fixture('dts-input/dts-binding-pattern.d.ts')],
@@ -101,8 +88,8 @@ describe('dts input', () => {
     await rolldownBuild(
       [
         path.resolve(
-          dirname,
-          'rollup-plugin-dts/issue-89-import-equals/index.d.ts',
+          import.meta.dirname,
+          '../rollup-plugin-dts/issue-89-import-equals/index.d.ts',
         ),
       ],
       [dts({ dtsOnly: true })],
@@ -149,18 +136,6 @@ describe('dts input', () => {
     expect(cjsWarning).toContain('Please mark this module as external')
   })
 
-  test('resolves the ESM types of a dual package', async () => {
-    const root = fixture('dts-input/dual-types-dep')
-
-    const { chunks } = await rolldownBuild(
-      [path.join(root, 'index.d.ts')],
-      [dts({ dtsOnly: true })],
-      { cwd: root },
-    )
-    expect(chunks[0].code).toContain("'esm'")
-    expect(chunks[0].code).not.toContain("'cjs'")
-  })
-
   test('preserves external CommonJS dts import types', async () => {
     const root = fixture('dts-input/cjs-dts-dep-external')
 
@@ -176,134 +151,5 @@ describe('dts input', () => {
     expect(chunks[0].code).toContain(
       "declare const useDep: (dep: import('cjs-dts-dep')) => void",
     )
-  })
-
-  test('input object', async () => {
-    const { snapshot, chunks } = await rolldownBuild(
-      { index: fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-    )
-    expect(chunks[0].fileName).toBe('index.d.ts')
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('.d in chunk name', async () => {
-    const { chunks } = await rolldownBuild(
-      { 'index.d': fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-    )
-    expect(chunks[0].fileName).toBe('index.d.ts')
-  })
-
-  test('full extension in chunk name', async () => {
-    const { chunks } = await rolldownBuild(
-      { 'index.d.mts': fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-    )
-    expect(chunks[0].fileName).toBe('index.d.mts')
-  })
-
-  test('custom entryFileNames with .d', async () => {
-    const { chunks } = await rolldownBuild(
-      { index: fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-      {},
-      {
-        entryFileNames: '[name].d.cts',
-      },
-    )
-    expect(chunks[0].fileName).toBe('index.d.cts')
-  })
-
-  test('custom entryFileNames without .d', async () => {
-    const { chunks } = await rolldownBuild(
-      [fixture('dts-input/dts-input.d.ts')],
-      [dts({ dtsOnly: true })],
-      {},
-      { entryFileNames: '[name].mts' },
-    )
-    expect(chunks[0].fileName).toBe('dts-input.d.mts')
-  })
-
-  test('custom entryFileNames function', async () => {
-    const { chunks } = await rolldownBuild(
-      { index: fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-      {},
-      {
-        entryFileNames: () => '[name].mts',
-      },
-    )
-    expect(chunks[0].fileName).toBe('index.d.mts')
-  })
-
-  test('invalid entryFileNames gets overridden with stripped .d', async () => {
-    const { chunks } = await rolldownBuild(
-      { 'index.d': fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-      {},
-      { entryFileNames: '[name].invalid' },
-    )
-    expect(chunks[0].fileName).toBe('index.d.ts')
-  })
-
-  test('invalid entryFileNames gets overridden and preserves subextension', async () => {
-    const { chunks } = await rolldownBuild(
-      { 'index.asdf': fixture('dts-input/dts-input.d.ts') },
-      [dts({ dtsOnly: true })],
-      {},
-      { entryFileNames: '[name].invalid' },
-    )
-    expect(chunks[0].fileName).toBe('index.asdf.d.ts')
-  })
-
-  test('default chunk name', async () => {
-    const { snapshot, chunks } = await rolldownBuild(
-      [
-        fixture('dts-input/multi-input/input1.d.ts'),
-        fixture('dts-input/multi-input/input2.d.ts'),
-      ],
-      [dts({ dtsOnly: true })],
-      {},
-      {
-        entryFileNames: '[name].mts',
-      },
-    )
-
-    const chunkNames = chunks.map((chunk) => chunk.fileName).toSorted()
-    expect(chunkNames).toMatchInlineSnapshot(`
-      [
-        "input1.d.mts",
-        "input2.d.mts",
-        "types-RNYvPRwl.d.ts",
-      ]
-    `)
-
-    expect(snapshot).toMatchSnapshot()
-  })
-
-  test('custom chunk name', async () => {
-    const { snapshot, chunks } = await rolldownBuild(
-      [
-        fixture('dts-input/multi-input/input1.d.ts'),
-        fixture('dts-input/multi-input/input2.d.ts'),
-      ],
-      [dts({ dtsOnly: true })],
-      {},
-      {
-        chunkFileNames: 'chunks/[hash]-[name].ts',
-      },
-    )
-
-    const chunkNames = chunks.map((chunk) => chunk.fileName).toSorted()
-    expect(chunkNames).toMatchInlineSnapshot(`
-      [
-        "chunks/RNYvPRwl-types.d.ts",
-        "input1.d.ts",
-        "input2.d.ts",
-      ]
-    `)
-
-    expect(snapshot).toMatchSnapshot()
   })
 })

@@ -10,8 +10,8 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { findSourceMapChunk, fixture, rolldownBuild } from './utils.ts'
+import { dts } from '../../src/index.ts'
+import { findSourceMapChunk, fixture, rolldownBuild } from '../utils.ts'
 
 const fixtureDir = fixture('content-mapper')
 const root = await realpath(
@@ -52,18 +52,6 @@ describe.each([
       )
     },
   )
-
-  test('content mappers require external code permission', () => {
-    expect(() => dts({ ...options, [compiler]: { moduleUrl } })).toThrow(
-      `${compiler}.runExternalCode`,
-    )
-  })
-
-  test('content mappers reject VFS', () => {
-    expect(() =>
-      dts({ ...options, [compiler]: { ...native, vfs: true } }),
-    ).toThrow(`${compiler}.vfs`)
-  })
 
   test('reports a missing mapper package', async () => {
     await writeFile(

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { fixture, rolldownBuild } from './utils.ts'
+import { dts } from '../../src/index.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 
 // `rolldownBuild` disables tree-shaking, so Rolldown includes its whole
 // runtime. Without code splitting, the runtime is inlined into the chunk.

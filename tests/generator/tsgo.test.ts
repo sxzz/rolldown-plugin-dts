@@ -1,8 +1,8 @@
 import { mkdir, rm, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { dts } from '../src/index.ts'
-import { fixture, getTsgoPath, rolldownBuild } from './utils.ts'
+import { dts } from '../../src/index.ts'
+import { fixture, getTsgoPath, rolldownBuild } from '../utils.ts'
 
 const root = fixture('tsgo/vfs')
 const moduleUrl = import.meta.resolve('typescript-next')

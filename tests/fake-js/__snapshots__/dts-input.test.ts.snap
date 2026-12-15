@@ -19,25 +19,6 @@ export declare namespace A {
 }"
 `;
 
-exports[`dts input > custom chunk name 2`] = `
-"// chunks/RNYvPRwl-types.d.ts
-interface User {
-  id: string;
-  name: string;
-}
-export { User as t };
-// input1.d.ts
-import { t as User } from "./chunks/RNYvPRwl-types.js";
-export interface ApiResponse {
-  data: User;
-}
-// input2.d.ts
-import { t as User } from "./chunks/RNYvPRwl-types.js";
-export interface UserWithAge extends User {
-  age: number;
-}"
-`;
-
 exports[`dts input > deconflicts renamed external imports from namespace members 1`] = `
 "// index.d.ts
 import { Response as Response$1 } from "./dep.js";
@@ -105,35 +86,6 @@ export declare namespace A {
     }
   }
 }"
-`;
-
-exports[`dts input > default chunk name 2`] = `
-"// input1.d.mts
-import { t as User } from "./types-RNYvPRwl.js";
-export interface ApiResponse {
-  data: User;
-}
-// input2.d.mts
-import { t as User } from "./types-RNYvPRwl.js";
-export interface UserWithAge extends User {
-  age: number;
-}
-// types-RNYvPRwl.d.ts
-interface User {
-  id: string;
-  name: string;
-}
-export { User as t };"
-`;
-
-exports[`dts input > input array 1`] = `
-"// dts-input.d.ts
-export declare class Foo {}"
-`;
-
-exports[`dts input > input object 1`] = `
-"// index.d.ts
-export declare class Foo {}"
 `;
 
 exports[`dts input > renamed bindings in binding patterns 1`] = `
