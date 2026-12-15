@@ -20,13 +20,43 @@ export interface DeclarationInfo {
   exportType?: InlineExportKind
   /** The comments attached to the declaration, as parsed */
   comments?: t.Comment[]
+  /** Set on a `declare module '...'` that augments a bundled module */
+  augmentation?: ModuleAugmentation
+}
+
+/** The declaration that binds a top-level name of a module */
+export interface LocalDeclaration {
+  declarationId: number
+  /** Index of the name in the declaration's bindings */
+  index: number
+}
+
+export interface ModuleAugmentation {
+  /** The module specifier as written */
+  specifier: string
+  raw?: string
+  /** The resolved id of the augmented module */
+  target: string
+  /** The module the augmentation is declared in */
+  importer: string
 }
 
 export interface ModuleExports {
   typeOnlyLocals: Set<string>
   exports: Map<string, boolean>
+  /** Exported name to the local binding it exports, if it exports one */
+  locals: Map<string, string>
+  /** Imports of the local bindings in `locals`, which do not declare them */
+  imports: Map<string /* local */, ImportedBinding>
   reExports: ReExportInfo[]
   exportAlls: ExportAllInfo[]
+}
+
+export interface ImportedBinding {
+  /** Resolved id, unset when external or unresolved */
+  source?: string
+  /** `default`, `*` for a namespace, or the imported name */
+  imported: string
 }
 
 export interface ReExportInfo {

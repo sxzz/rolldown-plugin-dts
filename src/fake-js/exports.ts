@@ -9,6 +9,7 @@ import {
 import type {
   ChunkExportPlan,
   DeclarationInfo,
+  ImportedBinding,
   InlineExportKind,
   ModuleExports,
 } from './types.ts'
@@ -25,6 +26,8 @@ export async function collectModuleExports(
   const info: ModuleExports = {
     typeOnlyLocals: new Set(),
     exports: new Map(),
+    locals: new Map(),
+    imports: new Map(),
     reExports: [],
     exportAlls: [],
   }
@@ -33,19 +36,26 @@ export async function collectModuleExports(
     collectTypeOnlyLocals(node, info.typeOnlyLocals)
   }
 
+  // Only imports exported again by `export { local }` are resolved: they are
+  // needed to find the module an export comes from.
+  const exportedLocals = collectExportedLocals(nodes)
+
   // Resolve every export source concurrently. Resolving a source module loads
   // it, so a barrel file with many re-exports would otherwise load them one by
   // one and delay generating their declarations.
   const sources = await Promise.all(
     nodes.map((node) =>
       node.type === 'ExportNamedDeclaration' ||
-      (node.type === 'ExportAllDeclaration' && !node.exported)
+      (node.type === 'ExportAllDeclaration' && !node.exported) ||
+      (node.type === 'ImportDeclaration' &&
+        node.specifiers.some(({ local }) => exportedLocals.has(local.name)))
         ? resolveExportSource(context, node.source, id)
         : undefined,
     ),
   )
   for (const [i, node] of nodes.entries()) {
     collectExportInfo(node, sources[i], info)
+    collectImportedLocals(node, sources[i], exportedLocals, info.imports)
   }
 
   return info
@@ -64,6 +74,46 @@ function collectTypeOnlyLocals(
     ) {
       typeOnlyLocals.add(specifier.local.name)
     }
+  }
+}
+
+/** Local bindings exported by `export { local as exported }` */
+function collectExportedLocals(nodes: t.ProgramStatement[]): Set<string> {
+  const locals = new Set<string>()
+  for (const node of nodes) {
+    if (node.type !== 'ExportNamedDeclaration' || node.source) continue
+    for (const specifier of node.specifiers) {
+      locals.add(nameOf(specifier.local))
+    }
+  }
+  return locals
+}
+
+function collectImportedLocals(
+  node: t.ProgramStatement,
+  source: string | undefined,
+  exportedLocals: Set<string>,
+  imports: Map<string, ImportedBinding>,
+): void {
+  if (node.type === 'ImportDeclaration') {
+    for (const specifier of node.specifiers) {
+      if (!exportedLocals.has(specifier.local.name)) continue
+      imports.set(specifier.local.name, {
+        source,
+        imported:
+          specifier.type === 'ImportSpecifier'
+            ? nameOf(specifier.imported)
+            : specifier.type === 'ImportDefaultSpecifier'
+              ? 'default'
+              : '*',
+      })
+    }
+  } else if (
+    node.type === 'TSImportEqualsDeclaration' &&
+    exportedLocals.has(node.id.name)
+  ) {
+    // `import x = require('...')` or `import x = ns.y`, an alias of unknown origin
+    imports.set(node.id.name, { imported: '*' })
   }
 }
 
@@ -102,6 +152,7 @@ function collectExportInfo(
     if (node.declaration) {
       for (const name of collectDeclarationNames(node.declaration)) {
         info.exports.set(name, false)
+        info.locals.set(name, name)
       }
       return
     }
@@ -115,6 +166,7 @@ function collectExportInfo(
         info.reExports.push({ source, local, exported, typeOnly })
       } else {
         info.exports.set(exported, typeOnly || info.typeOnlyLocals.has(local))
+        info.locals.set(exported, local)
       }
     }
     return
@@ -150,6 +202,77 @@ async function resolveExportSource(
   if (!resolved || resolved.external) return
 
   return resolved.id
+}
+
+/** The declaration an export refers to: its module and its local name */
+export interface ExportOrigin {
+  id: string
+  local: string
+}
+
+/**
+ * Follows an export through imports, re-exports and `export *` to the module
+ * that declares it. Returns nothing when that cannot be told for sure, e.g.
+ * for a namespace, an external module or an ambiguous `export *`.
+ */
+export function resolveExportOrigin(
+  moduleExportsMap: Map<string, ModuleExports>,
+  id: string,
+  name: string,
+  seen: Set<string> = new Set(),
+): ExportOrigin | undefined {
+  const key = `${id}\0${name}`
+  if (seen.has(key)) return
+  seen.add(key)
+
+  const info = moduleExportsMap.get(id)
+  if (!info) return
+
+  const local = info.locals.get(name)
+  if (local !== undefined) {
+    const imported = info.imports.get(local)
+    if (!imported) return { id, local }
+    if (!imported.source || imported.imported === '*') return
+    return resolveExportOrigin(
+      moduleExportsMap,
+      imported.source,
+      imported.imported,
+      seen,
+    )
+  }
+  // exported without a local binding, e.g. `export * as ns from '...'`
+  if (info.exports.has(name)) return
+
+  const reExport = info.reExports.find(({ exported }) => exported === name)
+  if (reExport) {
+    return reExport.source
+      ? resolveExportOrigin(
+          moduleExportsMap,
+          reExport.source,
+          reExport.local,
+          seen,
+        )
+      : undefined
+  }
+
+  if (name === 'default') return
+  let origin: ExportOrigin | undefined
+  for (const exportAll of info.exportAlls) {
+    if (!exportAll.source) continue
+    const found = resolveExportOrigin(
+      moduleExportsMap,
+      exportAll.source,
+      name,
+      new Set(seen),
+    )
+    if (!found) continue
+    // TypeScript does not export a name that two `export *` provide
+    if (origin && (origin.id !== found.id || origin.local !== found.local)) {
+      return
+    }
+    origin = found
+  }
+  return origin
 }
 
 // #endregion
