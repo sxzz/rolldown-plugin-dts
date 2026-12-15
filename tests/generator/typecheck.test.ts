@@ -205,35 +205,40 @@ describeTypecheck('tsrs vfs', (name) => ({
   tsrs: { ...tsrs, vfs: true },
 }))
 
-test.each<[string, Options]>([
+const NATIVE_GENERATORS: [string, Options][] = [
   ['tsgo', { generator: 'tsgo', tsgo }],
   ['tsrs', { generator: 'tsrs', tsrs }],
-])('%s type-checks the whole program', async (_, options) => {
-  await expect(
-    buildDts(entry, {
-      ...options,
-      tsconfig: config('tsconfig.program'),
-      dtsOnly: true,
-      typecheck: true,
-    }),
-  ).rejects.toThrow(/unused\.ts.*TS2322/s)
-})
+]
 
-test.each<[string, Options]>([
-  ['tsgo', { generator: 'tsgo', tsgo }],
-  ['tsrs', { generator: 'tsrs', tsrs }],
-])('%s reports declaration errors', async (_, options) => {
-  const root = fixture('generator/typecheck/declaration')
-  // The error is in a file of the program that emits no declaration.
-  await expect(
-    buildDts(path.join(root, 'entry.ts'), {
-      ...options,
-      tsconfig: path.join(root, 'tsconfig.program.json'),
-      dtsOnly: true,
-      typecheck: true,
-    }),
-  ).rejects.toThrow('TS4094')
-})
+test.each(NATIVE_GENERATORS)(
+  '%s type-checks the whole program',
+  async (_, options) => {
+    await expect(
+      buildDts(entry, {
+        ...options,
+        tsconfig: config('tsconfig.program'),
+        dtsOnly: true,
+        typecheck: true,
+      }),
+    ).rejects.toThrow(/unused\.ts.*TS2322/s)
+  },
+)
+
+test.each(NATIVE_GENERATORS)(
+  '%s reports declaration errors',
+  async (_, options) => {
+    const root = fixture('generator/typecheck/declaration')
+    // The error is in a file of the program that emits no declaration.
+    await expect(
+      buildDts(path.join(root, 'entry.ts'), {
+        ...options,
+        tsconfig: path.join(root, 'tsconfig.program.json'),
+        dtsOnly: true,
+        typecheck: true,
+      }),
+    ).rejects.toThrow('TS4094')
+  },
+)
 
 test.each([
   ['tsgo', tsgo],
