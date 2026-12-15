@@ -13,6 +13,7 @@ import {
 import { EMPTY_STUB } from '../generate.ts'
 import {
   collectDependencies,
+  collectLocalImportEquals,
   collectNamespaceMembers,
   collectParams,
 } from './dependency.ts'
@@ -214,6 +215,7 @@ export function createFakeJsPlugin({
     }
 
     const { program } = file
+    const localImportEquals = collectLocalImportEquals(program)
     moduleExportsMap.set(id, await collectModuleExports(this, program.body, id))
     resolvedModuleExports = undefined
     const identifierMap: Record<string, number> = Object.create(null)
@@ -350,6 +352,7 @@ export function createFakeJsPlugin({
         namespaceStmts,
         childrenSet,
         identifierMap,
+        localImportEquals,
       )
       const children = Array.from(childrenSet).filter((child) =>
         bindings.every((b) => child !== b),
@@ -622,6 +625,11 @@ export function createFakeJsPlugin({
       }
 
       walk(declaration.decl, {
+        TSImportEqualsDeclaration(node) {
+          if (node.moduleReference.type !== 'TSExternalModuleReference') {
+            runtimeToTSEntityName(node.moduleReference)
+          }
+        },
         TSTypeReference(node) {
           runtimeToTSEntityName(node.typeName)
         },

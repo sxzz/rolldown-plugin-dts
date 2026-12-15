@@ -278,6 +278,41 @@ exports[`dts input > input object 1`] = `
 export declare class Foo {}"
 `;
 
+exports[`dts input > preserves ambient-module import aliases 1`] = `
+"// ambient-entry.d.ts
+declare module 'aug' {
+  import { Refs } from 'pkg';
+  export import Alias = Refs;
+}
+export declare enum Refs {
+  Other
+}"
+`;
+
+exports[`dts input > preserves namespace qualifiers in import-equals aliases 1`] = `
+"// values-entry.d.ts
+declare namespace values_d_exports {
+  export { Contract, Kind, Klass, make, value };
+}
+declare class Klass {
+  value: number;
+}
+interface Contract {
+  value: number;
+}
+type Kind = string;
+declare function make(): number;
+declare const value: number;
+export declare namespace api {
+  export import AliasClass = values_d_exports.Klass;
+  export import AliasInterface = values_d_exports.Contract;
+  export import AliasType = values_d_exports.Kind;
+  export import AliasFunction = values_d_exports.make;
+  export import AliasValue = values_d_exports.value;
+}
+export {};"
+`;
+
 exports[`dts input > renamed bindings in binding patterns 1`] = `
 "// index.d.ts
 declare const { depth }: {
@@ -294,6 +329,269 @@ declare const { depth: depth$1, nested: { inner }, ...others }: {
 };
 export declare const all: [typeof width$1, typeof width, typeof depth$1, typeof depth];
 export { depth as depDepth, width as depWidth, depth$1 as depth, inner, others, rest, width$1 as width };"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (index) 1`] = `
+"// index.d.ts
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+export declare namespace deserialize {
+  namespace Internal {
+    export import Refs_ = Refs;
+  }
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (local) 1`] = `
+"// local.d.ts
+declare enum ExternalRefs {
+  External = 1
+}
+export declare namespace N {
+  enum Refs {
+    Local = 2
+  }
+  export import Alias = Refs;
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (merged) 1`] = `
+"// merged.d.ts
+declare enum ExternalRefs {
+  External = 1
+}
+export declare namespace N.Inner {
+  export import Alias = Refs;
+}
+export declare namespace N {
+  enum Refs {
+    Local = 2
+  }
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (private-merged) 1`] = `
+"// private-merged.d.ts
+declare namespace dep_d_exports {
+  export { Item$1 as Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item$1 {
+  Imported = 1
+}
+declare namespace other_d_exports {
+  export { Item };
+}
+declare enum Item {
+  Other = 2
+}
+export declare namespace N {
+  import Refs = other_d_exports.Item;
+}
+export declare namespace N {
+  export import Alias = dep_d_exports.Item;
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (private-nested) 1`] = `
+"// private-nested.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace N {
+  namespace Inner {
+    enum Refs {
+      Local = 2
+    }
+  }
+  export {};
+}
+export declare namespace N.Inner {
+  export import Alias = dep_d_exports.Item;
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (private-nested-blocks) 1`] = `
+"// private-nested-blocks.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace N {
+  namespace Inner {
+    enum Refs {
+      Local = 2
+    }
+  }
+  export {};
+}
+export declare namespace N {
+  namespace Inner {
+    export import Alias = dep_d_exports.Item;
+  }
+  export { Inner };
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (private-renamed) 1`] = `
+"// private-renamed.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace N {
+  namespace Inner {
+    enum Refs {
+      Local = 2
+    }
+  }
+  export { Inner as Other };
+}
+export declare namespace N.Inner {
+  export import Alias = dep_d_exports.Item;
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (qualified) 1`] = `
+"// qualified.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace deserialize {
+  namespace Internal {
+    export import Refs_ = dep_d_exports.Refs;
+  }
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (type-export) 1`] = `
+"// type-export.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace N {
+  enum Refs {
+    Local = 2
+  }
+  export type { dep_d_exports as Refs };
+}
+export declare namespace N {
+  export import Alias = dep_d_exports.Item;
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (type-export-specifier) 1`] = `
+"// type-export-specifier.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace N {
+  enum Refs {
+    Local = 2
+  }
+  export { type dep_d_exports as Refs };
+}
+export declare namespace N {
+  export import Alias = dep_d_exports.Item;
+}
+export {};"
+`;
+
+exports[`dts input > retains declarations referenced by namespace import aliases (type-shadowed) 1`] = `
+"// type-shadowed.d.ts
+declare namespace dep_d_exports {
+  export { Item, Refs, Unused };
+}
+declare enum Refs {
+  Object = 0,
+  Asset = 1
+}
+interface Unused {
+  value: never;
+}
+declare enum Item {
+  Imported = 1
+}
+export declare namespace N {
+  type source = number;
+  export import Alias = dep_d_exports.Item;
+}
+export {};"
 `;
 
 exports[`entryFileNames > custom chunk name 2`] = `
