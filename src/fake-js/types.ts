@@ -44,8 +44,10 @@ export interface ModuleAugmentation {
 export interface ModuleExports {
   /** Names the module exports itself, i.e. not re-exported from a source */
   exports: Map<string, ExportBinding>
-  /** Imports of the local bindings in `exports`, which do not declare them */
-  imports: Map<string /* local */, ImportedBinding>
+  /**
+   * `export { x } from '...'`, and `import { x } from '...'` + `export { x }`
+   * which means the same
+   */
   reExports: ReExportInfo[]
   exportAlls: ExportAllInfo[]
 }
@@ -53,17 +55,11 @@ export interface ModuleExports {
 export interface ExportBinding {
   typeOnly: boolean
   /**
-   * The local binding it exports, unset for `export * as ns from '...'` and
-   * `export default <expression>`
+   * The local declaration it exports, unset when it does not export one, e.g.
+   * `export * as ns from '...'`, `export default <expression>` or an exported
+   * namespace import
    */
   local?: string
-}
-
-export interface ImportedBinding {
-  /** Resolved id, unset when external or unresolved */
-  source?: string
-  /** `default`, `*` for a namespace, or the imported name */
-  imported: string
 }
 
 export interface ReExportInfo {
