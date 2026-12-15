@@ -1,10 +1,10 @@
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { SourceMapConsumer } from '@jridgewell/source-map'
-import { expectFilesSnapshot, rolldownBuild } from '@sxzz/test-utils'
-import { build } from 'rolldown'
+import { expectFilesSnapshot } from '@sxzz/test-utils'
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { dts } from '../src/index.ts'
+import { build, rolldownBuild, takeWarnings } from './utils.ts'
 
 const tempDir = path.join(import.meta.dirname, 'temp')
 const input = path.resolve(import.meta.dirname, 'fixtures/source-map/index.ts')
@@ -203,8 +203,11 @@ describe('default export binding', () => {
       ],
       output: { dir },
       write: true,
-      logLevel: 'silent',
     })
+
+    if (fixture === 'export-assignment') {
+      expect(`${fixture}.d.ts uses CommonJS dts syntax`).toHaveBeenWarned()
+    }
 
     const fileName = path.resolve(dir, `${fixture}.d.ts`)
     const lines = (await readFile(fileName, 'utf8')).split('\n')
@@ -230,21 +233,14 @@ describe('default export binding', () => {
 
 // https://github.com/rolldown/tsdown/issues/975
 test('empty dts chunk does not break output sourcemap', async () => {
-  const warnings: string[] = []
   await rolldownBuild(
     path.resolve(import.meta.dirname, 'fixtures/empty-chunk/index.ts'),
     [dts()],
-    {
-      onLog: (level, log) => {
-        if (level === 'warn') {
-          warnings.push(log.code!)
-        }
-      },
-    },
+    {},
     { sourcemap: true, preserveModules: true },
   )
-  expect(warnings).not.toContain('SOURCEMAP_BROKEN')
-  expect(warnings).toHaveLength(0)
+  // e.g. `SOURCEMAP_BROKEN`
+  expect(takeWarnings()).toEqual([])
 })
 
 test('disable dts source map only', async () => {

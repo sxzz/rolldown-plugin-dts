@@ -11,7 +11,6 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { normalizePath, rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test, vi } from 'vitest'
 import {
   dts,
@@ -19,6 +18,7 @@ import {
   type Generator,
   type Options,
 } from '../src/index.ts'
+import { rolldownBuild, takeWarnings } from './utils.ts'
 import type { Plugin, TransformResult } from 'rolldown'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -69,6 +69,7 @@ test('tsx', async () => {
     [dts()],
   )
   expect(snapshot).toMatchSnapshot()
+  expect("Could not resolve 'react/jsx-runtime'").toHaveBeenWarned()
 })
 
 test('resolve dependencies', async () => {
@@ -556,8 +557,6 @@ describe('dts input', () => {
   })
 
   test('warns for CommonJS dts input syntax', async () => {
-    const warnings: string[] = []
-
     await rolldownBuild(
       [
         path.resolve(
@@ -566,13 +565,9 @@ describe('dts input', () => {
         ),
       ],
       [dts({ dtsOnly: true })],
-      {
-        onwarn(warning) {
-          warnings.push(warning.message)
-        },
-      },
     )
 
+    const warnings = takeWarnings()
     expect(warnings).toHaveLength(2)
     expect(warnings).toEqual(
       expect.arrayContaining([
@@ -587,22 +582,26 @@ describe('dts input', () => {
 
   test('warns to externalize CommonJS dts dependencies', async () => {
     const root = path.resolve(dirname, 'fixtures/cjs-dts-dep-warning')
-    const warnings: string[] = []
 
     await rolldownBuild(
       [path.join(root, 'index.d.ts')],
       [dts({ dtsOnly: true })],
       {
         cwd: root,
-        onwarn(warning) {
-          warnings.push(warning.message)
-        },
       },
     )
 
+    const warnings = takeWarnings()
+    expect(warnings).toHaveLength(2)
+    // The module is still bundled, so its CommonJS exports are missing.
+    expect(warnings).toContainEqual(
+      expect.stringContaining(
+        '[IMPORT_IS_UNDEFINED] Import `Value` will always be undefined',
+      ),
+    )
     const cjsWarning =
       warnings.find((warning) =>
-        normalizePath(warning).includes('node_modules/cjs-dts-dep/index.d.ts'),
+        warning.includes('node_modules/cjs-dts-dep/index.d.ts'),
       ) ?? ''
 
     expect(cjsWarning).toContain('uses CommonJS dts syntax')
@@ -630,11 +629,9 @@ describe('dts input', () => {
       {
         cwd: root,
         external: 'cjs-dts-dep',
-        onwarn(warning) {
-          expect.unreachable(warning.message)
-        },
       },
     )
+    expect(takeWarnings()).toEqual([])
     expect(chunks[0].code).toContain(
       "declare const useDep: (dep: import('cjs-dts-dep')) => void",
     )
@@ -1269,6 +1266,7 @@ test('import = syntax', async () => {
     [dts({ dtsOnly: true })],
   )
   expect(snapshot).toMatchSnapshot()
+  expect('import-equals.d.ts uses CommonJS dts syntax').toHaveBeenWarned()
 })
 
 test('declaration with export', async () => {

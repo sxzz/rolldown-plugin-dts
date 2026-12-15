@@ -1,10 +1,9 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import process from 'node:process'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 
 describe('tsc', () => {
   test('parallel', async () => {

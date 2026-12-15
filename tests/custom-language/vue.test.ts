@@ -1,8 +1,7 @@
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 
 const external = ['vue', /^@vue/]
 
@@ -76,6 +75,9 @@ describe('volar', () => {
         ],
         { external, tsconfig: path.resolve(root, 'tsconfig.build.json') },
       )
+      expect(
+        'The top-level `vue` option is deprecated. Use `tsc.vue` instead.',
+      ).toHaveBeenWarned()
       expect(snapshot).not.toContain('@/App.vue')
       expect(snapshot).toContain('DefineComponent')
       expect(snapshot).toMatchSnapshot()

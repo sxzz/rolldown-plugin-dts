@@ -1,8 +1,7 @@
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 
 describe('tsc', () => {
   test('typescript compiler', async () => {
@@ -50,23 +49,16 @@ describe('tsc', () => {
   })
 
   test('import JSON', async () => {
-    const { snapshot } = await rolldownBuild(
-      fixture('import-json/index.ts'),
-      [
-        dts({
-          compilerOptions: {
-            isolatedDeclarations: false,
-          },
-          dtsOnly: true,
-        }),
-      ],
-      {
-        onwarn(warning) {
-          expect.unreachable(warning.message)
+    const { snapshot } = await rolldownBuild(fixture('import-json/index.ts'), [
+      dts({
+        compilerOptions: {
+          isolatedDeclarations: false,
         },
-      },
-    )
+        dtsOnly: true,
+      }),
+    ])
 
+    expect(takeWarnings()).toEqual([])
     expect(snapshot).toMatchSnapshot()
   })
 

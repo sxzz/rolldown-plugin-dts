@@ -12,13 +12,13 @@ import module, { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import url, { fileURLToPath } from 'node:url'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
 import { LanguageContext } from '../src/custom-language.ts'
 import { TsgoCliGenerator } from '../src/generator/tsgo-cli.ts'
 import { TsgoGenerator } from '../src/generator/tsgo.ts'
 import { dts } from '../src/index.ts'
 import { loadTsgoApi, loadTsgoFileSystem } from '../src/tsgo.ts'
+import { rolldownBuild } from './utils.ts'
 
 const { dirname } = import.meta
 const require = createRequire(import.meta.url)

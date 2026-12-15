@@ -1,11 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { expect, test } from 'vitest'
 import { LanguageContext } from '../../src/custom-language.ts'
 import { TsgoGenerator } from '../../src/generator/tsgo.ts'
 import { dts, type Options } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 import {
   config,
   describeTypecheck,

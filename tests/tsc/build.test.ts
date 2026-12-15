@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { normalizePath, rolldownBuild } from '@sxzz/test-utils'
+import { normalizePath } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { findSourceMapChunk, fixture } from '../utils.ts'
+import { findSourceMapChunk, fixture, rolldownBuild } from '../utils.ts'
 
 describe('tsc', () => {
   test('references', async () => {

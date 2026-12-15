@@ -1,8 +1,7 @@
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 
 describe('tsc', () => {
   test('jsdoc', async () => {

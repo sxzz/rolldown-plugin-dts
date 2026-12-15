@@ -9,10 +9,9 @@ import {
 } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { dts } from '../src/index.ts'
-import { findSourceMapChunk } from './utils.ts'
+import { findSourceMapChunk, rolldownBuild } from './utils.ts'
 
 const fixture = path.resolve(import.meta.dirname, 'fixtures/content-mapper')
 const root = await realpath(

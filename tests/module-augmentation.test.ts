@@ -1,37 +1,26 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { normalizePath, rolldownBuild } from '@sxzz/test-utils'
+import { normalizePath } from '@sxzz/test-utils'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
 import { dts, type Options } from '../src/index.ts'
-import { fixture } from './utils.ts'
-import type {
-  InputOption,
-  InputOptions,
-  OutputOptions,
-  RolldownOutput,
-} from 'rolldown'
+import { fixture, rolldownBuild, takeWarnings } from './utils.ts'
+import type { InputOption, OutputOptions, RolldownOutput } from 'rolldown'
 
 async function build(
   input: InputOption,
   options: Options = {},
-  inputOptions: InputOptions = {},
+  inputOptions: Parameters<typeof rolldownBuild>[2] = {},
   outputOptions: OutputOptions = {},
 ) {
-  const warnings: string[] = []
   const result = await rolldownBuild(
     input,
     [dts({ dtsOnly: true, ...options })],
-    {
-      ...inputOptions,
-      onwarn(warning) {
-        warnings.push(normalizePath(warning.message))
-      },
-    },
+    inputOptions,
     outputOptions,
   )
-  return { ...result, warnings }
+  return { ...result, warnings: takeWarnings() }
 }
 
 /**
@@ -155,12 +144,13 @@ export const options = pluginB(pluginA(define({ base: true, a: true, b: true }))
   })
 
   test('uses the JS extension of the declaration chunk', async () => {
-    const { chunks } = await build(
+    const { chunks, warnings } = await build(
       multiInput,
       {},
       {},
       { entryFileNames: '[name].mjs' },
     )
+    expect(warnings).toEqual([])
     for (const fileName of ['plugins/a.d.mts', 'plugins/b.d.mts']) {
       const plugin = chunks.find((chunk) => chunk.fileName === fileName)
       expect(plugin?.type === 'chunk' && plugin.code).toContain(

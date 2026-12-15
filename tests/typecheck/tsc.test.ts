@@ -1,10 +1,9 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { expect, test } from 'vitest'
 import { dts, type Options } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { fixture, rolldownBuild } from '../utils.ts'
 import { config, describeTypecheck, entry, root } from './shared.ts'
 
 // Loads every file of the tsconfig, not only the ones reached from the entry.
