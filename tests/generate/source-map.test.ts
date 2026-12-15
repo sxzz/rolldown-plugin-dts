@@ -4,7 +4,7 @@ import { SourceMapConsumer } from '@jridgewell/source-map'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { build, fixture, rolldownBuild, takeWarnings } from '../utils.ts'
+import { build, buildDts, fixture, takeWarnings } from '../utils.ts'
 
 const tempDir = path.join(import.meta.dirname, '../temp')
 const input = fixture('generate/source-map/basic/index.ts')
@@ -225,9 +225,9 @@ describe('default export binding', () => {
 
 // https://github.com/rolldown/tsdown/issues/975
 test('empty dts chunk does not break output sourcemap', async () => {
-  await rolldownBuild(
+  await buildDts(
     fixture('generate/source-map/empty-chunk/index.ts'),
-    [dts()],
+    {},
     {},
     { sourcemap: true, preserveModules: true },
   )
@@ -236,9 +236,9 @@ test('empty dts chunk does not break output sourcemap', async () => {
 })
 
 test('disable dts source map only', async () => {
-  const { chunks } = await rolldownBuild(
+  const { chunks } = await buildDts(
     input,
-    [dts({ sourcemap: false })],
+    { sourcemap: false },
     {},
     { sourcemap: true },
   )
@@ -254,9 +254,9 @@ test('disable dts source map only', async () => {
 test.each([true, 'inline'] as const)(
   'disable dts source map only does not leave sourceMappingURL (sourcemap: %s)',
   async (sourcemap) => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       input,
-      [dts({ sourcemap: false })],
+      { sourcemap: false },
       {},
       { sourcemap },
     )

@@ -9,8 +9,8 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { dts, type Generator, type Options } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { buildDts, fixture } from '../utils.ts'
+import type { Generator, Options } from '../../src/index.ts'
 
 test('custom generator', async () => {
   const calls: string[] = []
@@ -30,9 +30,9 @@ test('custom generator', async () => {
     },
   }
 
-  const { snapshot } = await rolldownBuild(
+  const { snapshot } = await buildDts(
     fixture('fake-js/declarations/basic.ts'),
-    [dts({ generator, tsconfig: false, dtsOnly: true })],
+    { generator, tsconfig: false, dtsOnly: true },
   )
 
   expect(snapshot).toContain('declare const custom: true')
@@ -77,13 +77,11 @@ test.each<[string, Options]>([
     )
     await symlink(project, alias, 'junction')
 
-    const { snapshot } = await rolldownBuild(path.join(project, 'index.ts'), [
-      dts({
-        ...options,
-        tsconfig: path.join(alias, 'tsconfig.json'),
-        dtsOnly: true,
-      }),
-    ])
+    const { snapshot } = await buildDts(path.join(project, 'index.ts'), {
+      ...options,
+      tsconfig: path.join(alias, 'tsconfig.json'),
+      dtsOnly: true,
+    })
     expect(snapshot).toContain('value: number')
   } finally {
     await rm(dir, { recursive: true, force: true })

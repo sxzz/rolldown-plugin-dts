@@ -3,7 +3,7 @@ import path from 'node:path'
 import { getLanguagePlugin } from '@astrojs/ts-plugin/dist/language.js'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
+import { buildDts, fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 import type { CustomLanguage } from '../../src/custom-language.ts'
 
 const require = createRequire(import.meta.url)
@@ -19,28 +19,24 @@ describe('volar', () => {
 
     test('ts-macro w/ ts-compiler', async () => {
       const root = fixture('custom-language/languages/ts-macro')
-      const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
-        dts({
-          dtsOnly: true,
-          tsconfig: path.resolve(root, 'tsconfig.json'),
-          customLanguages: [tsMacro],
-        }),
-      ])
+      const { snapshot } = await buildDts(path.resolve(root, 'main.ts'), {
+        dtsOnly: true,
+        tsconfig: path.resolve(root, 'tsconfig.json'),
+        customLanguages: [tsMacro],
+      })
       expect(snapshot).toMatchSnapshot()
     })
 
     test('vue-sfc w/ ts-macro w/ ts-compiler', async () => {
       const root = fixture('custom-language/languages/vue-sfc-with-ts-macro')
-      const { snapshot } = await rolldownBuild(
+      const { snapshot } = await buildDts(
         path.resolve(root, 'main.ts'),
-        [
-          dts({
-            dtsOnly: true,
-            tsconfig: path.resolve(root, 'tsconfig.json'),
-            tsc: { vue: true },
-            customLanguages: [tsMacro],
-          }),
-        ],
+        {
+          dtsOnly: true,
+          tsconfig: path.resolve(root, 'tsconfig.json'),
+          tsc: { vue: true },
+          customLanguages: [tsMacro],
+        },
         { external },
       )
       expect(snapshot).toMatchSnapshot()
@@ -50,12 +46,10 @@ describe('volar', () => {
   test('astro', async () => {
     const root = fixture('custom-language/languages/astro')
 
-    const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
-      dts({
-        dtsOnly: true,
-        customLanguages: [createAstroLanguage()],
-      }),
-    ])
+    const { snapshot } = await buildDts(path.resolve(root, 'main.ts'), {
+      dtsOnly: true,
+      customLanguages: [createAstroLanguage()],
+    })
     expect(snapshot).toMatchSnapshot()
   })
 

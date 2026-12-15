@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { dts, type Options } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { buildDts, fixture, rolldownBuild } from '../utils.ts'
 import type { Plugin } from 'rolldown'
 
 const root: string = fixture('generator/typecheck/basic')
@@ -31,17 +31,20 @@ function describeTypecheck(
 ): void {
   describe(name, () => {
     test('ignores type errors by default', async () => {
-      const { snapshot } = await rolldownBuild(entry, [
-        dts({ ...options('tsconfig'), dtsOnly: true }),
-      ])
+      const { snapshot } = await buildDts(entry, {
+        ...options('tsconfig'),
+        dtsOnly: true,
+      })
       expect(snapshot).toContain('declare const value: number')
     })
 
     test('fails on type errors with `typecheck`', async () => {
       await expect(
-        rolldownBuild(entry, [
-          dts({ ...options('tsconfig'), dtsOnly: true, typecheck: true }),
-        ]),
+        buildDts(entry, {
+          ...options('tsconfig'),
+          dtsOnly: true,
+          typecheck: true,
+        }),
       ).rejects.toThrow(RE_TYPE_ERROR)
     })
 
@@ -49,13 +52,11 @@ function describeTypecheck(
     const native = name.startsWith('tsgo') || name.startsWith('tsrs')
     test(`${native ? 'rejects' : 'overrides'} a tsconfig \`noCheck\` with \`typecheck\``, async () => {
       await expect(
-        rolldownBuild(entry, [
-          dts({
-            ...options('tsconfig.nocheck'),
-            dtsOnly: true,
-            typecheck: true,
-          }),
-        ]),
+        buildDts(entry, {
+          ...options('tsconfig.nocheck'),
+          dtsOnly: true,
+          typecheck: true,
+        }),
       ).rejects.toThrow(
         native
           ? 'The `typecheck` option conflicts with `noCheck`'
@@ -92,14 +93,12 @@ describeTypecheck('tsc build', (name) => ({
 
 test('tsc eager type-checks the whole program', async () => {
   await expect(
-    rolldownBuild(entry, [
-      dts({
-        ...eager,
-        tsconfig: config('tsconfig.program'),
-        dtsOnly: true,
-        typecheck: true,
-      }),
-    ]),
+    buildDts(entry, {
+      ...eager,
+      tsconfig: config('tsconfig.program'),
+      dtsOnly: true,
+      typecheck: true,
+    }),
   ).rejects.toThrow(/unused\.ts.*TS2322/s)
 })
 
@@ -107,14 +106,12 @@ test('tsc eager reports declaration errors', async () => {
   const root = fixture('generator/typecheck/declaration')
   // The error is in a file of the program that emits no declaration.
   await expect(
-    rolldownBuild(path.join(root, 'entry.ts'), [
-      dts({
-        ...eager,
-        tsconfig: path.join(root, 'tsconfig.program.json'),
-        dtsOnly: true,
-        typecheck: true,
-      }),
-    ]),
+    buildDts(path.join(root, 'entry.ts'), {
+      ...eager,
+      tsconfig: path.join(root, 'tsconfig.program.json'),
+      dtsOnly: true,
+      typecheck: true,
+    }),
   ).rejects.toThrow('TS4094')
 })
 
@@ -124,14 +121,12 @@ test('tsc does not reuse a cached `noCheck` program with `typecheck`', async () 
   try {
     await cp(root, dir, { recursive: true })
     const build = (typecheck: boolean) =>
-      rolldownBuild(path.join(dir, 'index.ts'), [
-        dts({
-          generator: 'tsc',
-          tsconfig: path.join(dir, 'tsconfig.nocheck.json'),
-          dtsOnly: true,
-          typecheck,
-        }),
-      ])
+      buildDts(path.join(dir, 'index.ts'), {
+        generator: 'tsc',
+        tsconfig: path.join(dir, 'tsconfig.nocheck.json'),
+        dtsOnly: true,
+        typecheck,
+      })
     await build(false)
     await expect(build(true)).rejects.toThrow('TS2322')
   } finally {
@@ -145,14 +140,12 @@ test('tsc reports type errors of a cached program again', async () => {
   try {
     await cp(root, dir, { recursive: true })
     const build = () =>
-      rolldownBuild(path.join(dir, 'index.ts'), [
-        dts({
-          generator: 'tsc',
-          tsconfig: path.join(dir, 'tsconfig.json'),
-          dtsOnly: true,
-          typecheck: true,
-        }),
-      ])
+      buildDts(path.join(dir, 'index.ts'), {
+        generator: 'tsc',
+        tsconfig: path.join(dir, 'tsconfig.json'),
+        dtsOnly: true,
+        typecheck: true,
+      })
     await expect(build()).rejects.toThrow('TS2322')
     await expect(build()).rejects.toThrow('TS2322')
   } finally {
@@ -174,15 +167,13 @@ test.each([false, true])(
           include: ['*.ts'],
         }),
       )
-      const build = rolldownBuild(path.join(dir, 'index.ts'), [
-        dts({
-          generator: 'tsc',
-          tsconfig: path.join(dir, 'tsconfig.build.json'),
-          tsc: { build: true, newContext: true },
-          dtsOnly: true,
-          typecheck,
-        }),
-      ])
+      const build = buildDts(path.join(dir, 'index.ts'), {
+        generator: 'tsc',
+        tsconfig: path.join(dir, 'tsconfig.build.json'),
+        tsc: { build: true, newContext: true },
+        dtsOnly: true,
+        typecheck,
+      })
       if (typecheck) {
         await expect(build).rejects.toThrow('TS2322')
       } else {
@@ -230,14 +221,12 @@ test.each<[string, Options]>([
   ['tsrs', { generator: 'tsrs', tsrs }],
 ])('%s type-checks the whole program', async (_, options) => {
   await expect(
-    rolldownBuild(entry, [
-      dts({
-        ...options,
-        tsconfig: config('tsconfig.program'),
-        dtsOnly: true,
-        typecheck: true,
-      }),
-    ]),
+    buildDts(entry, {
+      ...options,
+      tsconfig: config('tsconfig.program'),
+      dtsOnly: true,
+      typecheck: true,
+    }),
   ).rejects.toThrow(/unused\.ts.*TS2322/s)
 })
 
@@ -248,14 +237,12 @@ test.each<[string, Options]>([
   const root = fixture('generator/typecheck/declaration')
   // The error is in a file of the program that emits no declaration.
   await expect(
-    rolldownBuild(path.join(root, 'entry.ts'), [
-      dts({
-        ...options,
-        tsconfig: path.join(root, 'tsconfig.program.json'),
-        dtsOnly: true,
-        typecheck: true,
-      }),
-    ]),
+    buildDts(path.join(root, 'entry.ts'), {
+      ...options,
+      tsconfig: path.join(root, 'tsconfig.program.json'),
+      dtsOnly: true,
+      typecheck: true,
+    }),
   ).rejects.toThrow('TS4094')
 })
 

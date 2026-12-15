@@ -18,7 +18,7 @@ import {
   type RollupLog,
 } from 'rolldown'
 import { vi, type Mock } from 'vitest'
-import type { Logger } from '../src/index.ts'
+import { dts, type Logger, type Options } from '../src/index.ts'
 
 /**
  * Resolve a path inside `tests/fixtures`
@@ -105,6 +105,18 @@ export function rolldownBuild(
     { ...inputOptions, onLog },
     outputOptions,
   )
+}
+
+/**
+ * `rolldownBuild` with only the dts plugin.
+ */
+export function buildDts(
+  input: InputOption,
+  dtsOptions?: Options,
+  inputOptions?: TestInputOptions,
+  outputOptions?: OutputOptions,
+): ReturnType<typeof rolldownBuild> {
+  return rolldownBuild(input, [dts(dtsOptions)], inputOptions, outputOptions)
 }
 
 /**

@@ -1,17 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { buildDts, fixture } from '../utils.ts'
 
 test('input alias', async () => {
   const root = fixture('generate/output/alias')
-  const { snapshot, chunks } = await rolldownBuild(
-    // A mapping from output chunk names to input files. This mapping should
-    // be used in both JS and DTS outputs.
+  const { snapshot, chunks } = await buildDts(
     {
       output1: 'input1.ts',
       'output2/index': 'input2.ts',
     },
-    [dts()],
+    {},
     { cwd: root },
   )
   const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
@@ -27,12 +24,12 @@ test('input alias', async () => {
 
 test('entry option - include glob', async () => {
   const root = fixture('generate/output/alias')
-  const { chunks } = await rolldownBuild(
+  const { chunks } = await buildDts(
     {
       output1: 'input1.ts',
       'output2/index': 'input2.ts',
     },
-    [dts({ entry: 'input1.ts', cwd: root })],
+    { entry: 'input1.ts', cwd: root },
     { cwd: root },
   )
   const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
@@ -45,17 +42,15 @@ test('entry option - include glob', async () => {
 
 test('entry option - negation glob', async () => {
   const root = fixture('generate/output/alias')
-  const { chunks } = await rolldownBuild(
+  const { chunks } = await buildDts(
     {
       output1: 'input1.ts',
       'output2/index': 'input2.ts',
     },
-    [
-      dts({
-        entry: ['**/*.ts', '!input2.ts'],
-        cwd: root,
-      }),
-    ],
+    {
+      entry: ['**/*.ts', '!input2.ts'],
+      cwd: root,
+    },
     { cwd: root },
   )
   const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
@@ -68,9 +63,9 @@ test('entry option - negation glob', async () => {
 
 test('entry option - does not add non-entry files', async () => {
   const root = fixture('generate/output/alias')
-  const { chunks } = await rolldownBuild(
+  const { chunks } = await buildDts(
     { output1: 'input1.ts' },
-    [dts({ entry: '**/*.ts', cwd: root })],
+    { entry: '**/*.ts', cwd: root },
     { cwd: root },
   )
   const fileNames = chunks.map((chunk) => chunk.fileName).toSorted()
@@ -81,9 +76,9 @@ test('entry option - does not add non-entry files', async () => {
 
 describe('entryFileNames', () => {
   test('.mjs -> .d.mts', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       [fixture('fake-js/declarations/basic.ts')],
-      [dts()],
+      {},
       {},
       {
         entryFileNames: '[name].mjs',
@@ -95,9 +90,9 @@ describe('entryFileNames', () => {
   })
 
   test('.cjs -> .d.cts', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       [fixture('fake-js/declarations/basic.ts')],
-      [dts()],
+      {},
       {},
       {
         entryFileNames: '[name].cjs',
@@ -109,9 +104,9 @@ describe('entryFileNames', () => {
   })
 
   test('.mjs -> .d.mts with custom chunk name', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       { custom: fixture('fake-js/declarations/basic.ts') },
-      [dts()],
+      {},
       {},
       { entryFileNames: '[name].mjs' },
     )
@@ -121,9 +116,9 @@ describe('entryFileNames', () => {
   })
 
   test('preserves invalid extension', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       [fixture('fake-js/declarations/basic.ts')],
-      [dts()],
+      {},
       {},
       {
         entryFileNames: '[name].invalid',
@@ -135,9 +130,9 @@ describe('entryFileNames', () => {
   })
 
   test('same-name output (for JS & DTS)', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       [fixture('generate/output/same-name/index.ts')],
-      [dts()],
+      {},
       {},
       {
         preserveModules: true,

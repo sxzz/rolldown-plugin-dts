@@ -11,7 +11,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { findSourceMapChunk, fixture, rolldownBuild } from '../utils.ts'
+import {
+  buildDts,
+  findSourceMapChunk,
+  fixture,
+  rolldownBuild,
+} from '../utils.ts'
 
 const fixtureDir = fixture('custom-language/content-mapper/basic')
 const root = await realpath(
@@ -42,9 +47,7 @@ describe.each([
   test.each(['index.ts', 'Example.component'])(
     'content mapper: %s',
     async (entry) => {
-      const { chunks } = await rolldownBuild(path.join(root, entry), [
-        dts(options),
-      ])
+      const { chunks } = await buildDts(path.join(root, entry), options)
       const declarations = chunks.filter((chunk) => chunk.type === 'chunk')
       expect(declarations.length).toBeGreaterThan(0)
       expect(declarations.map((chunk) => chunk.code).join('\n')).toContain(
@@ -63,14 +66,14 @@ describe.each([
       }),
     )
     await expect(
-      rolldownBuild(path.join(root, 'index.ts'), [dts(options)]),
+      buildDts(path.join(root, 'index.ts'), options),
     ).rejects.toThrow('could not be resolved')
   })
 
   test('reports mapper failures', async () => {
     await writeFile(path.join(root, 'Example.component'), 'MAPPER_ERROR')
     await expect(
-      rolldownBuild(path.join(root, 'Example.component'), [dts(options)]),
+      buildDts(path.join(root, 'Example.component'), options),
     ).rejects.toThrow('failed to transform this file')
   })
 
@@ -80,7 +83,7 @@ describe.each([
       'export const value = 1 // MAPPER_DIAGNOSTIC',
     )
     await expect(
-      rolldownBuild(path.join(root, 'Example.component'), [dts(options)]),
+      buildDts(path.join(root, 'Example.component'), options),
     ).rejects.toThrow('Test mapper diagnostic')
   })
 
@@ -95,18 +98,18 @@ describe.each([
           include: ['*.ts', '*.component'],
         }),
       )
-      const { snapshot } = await rolldownBuild(
+      const { snapshot } = await buildDts(
         path.join(root, 'Example.component'),
-        [dts(options)],
+        options,
       )
       expect(snapshot).toContain('name: string')
     },
   )
 
   test('declaration maps point to the original mapper source', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       path.join(root, 'Example.component'),
-      [dts(options)],
+      options,
       {},
       { dir: path.join(root, 'dist') },
     )

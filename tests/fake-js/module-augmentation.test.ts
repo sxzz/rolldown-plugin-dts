@@ -4,19 +4,19 @@ import path from 'node:path'
 import { normalizePath } from '@sxzz/test-utils'
 import ts from 'typescript'
 import { describe, expect, test } from 'vitest'
-import { dts, type Options } from '../../src/index.ts'
-import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
+import { buildDts, fixture, takeWarnings } from '../utils.ts'
+import type { Options } from '../../src/index.ts'
 import type { InputOption, OutputOptions, RolldownOutput } from 'rolldown'
 
 async function build(
   input: InputOption,
   options: Options = {},
-  inputOptions: Parameters<typeof rolldownBuild>[2] = {},
+  inputOptions: Parameters<typeof buildDts>[2] = {},
   outputOptions: OutputOptions = {},
 ) {
-  const result = await rolldownBuild(
+  const result = await buildDts(
     input,
-    [dts({ dtsOnly: true, ...options })],
+    { dtsOnly: true, ...options },
     inputOptions,
     outputOptions,
   )

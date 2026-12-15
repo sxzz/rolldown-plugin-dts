@@ -4,8 +4,7 @@ import { glob } from 'node:fs/promises'
 import path from 'node:path'
 import { testFixtures } from '@sxzz/test-utils'
 import { expect } from 'vitest'
-import { dts } from '../src/index.ts'
-import { rolldownBuild, takeWarnings } from './utils.ts'
+import { buildDts, takeWarnings } from './utils.ts'
 
 await testFixtures(
   'tests/rollup-plugin-dts/**/{index,main-a}.d.ts',
@@ -22,15 +21,13 @@ await testFixtures(
     }
 
     let error: any
-    const snapshot = await rolldownBuild(
+    const snapshot = await buildDts(
       entries,
-      [
-        dts({
-          tsconfig: false,
-          dtsOnly: true,
-          sourcemap: false,
-        }),
-      ],
+      {
+        tsconfig: false,
+        dtsOnly: true,
+        sourcemap: false,
+      },
       {
         treeshake: true,
         external: ['typescript', 'rollup'],

@@ -2,7 +2,7 @@ import { mkdir, rm, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import { expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture, getTsgoPath, rolldownBuild } from '../utils.ts'
+import { buildDts, fixture, getTsgoPath, rolldownBuild } from '../utils.ts'
 
 const root = fixture('generator/tsgo/vfs')
 const moduleUrl = import.meta.resolve('typescript-next')
@@ -12,15 +12,13 @@ const b = path.join(root, 'b.ts')
 
 test('tsgo with custom path', async () => {
   const tsserverPath = getTsgoPath()
-  const { snapshot } = await rolldownBuild(
+  const { snapshot } = await buildDts(
     fixture('fake-js/declarations/basic.ts'),
-    [
-      dts({
-        generator: 'tsgo',
-        tsgo: { moduleUrl, path: tsserverPath },
-        tsconfig: fixture('fake-js/declarations/basic.tsconfig.json'),
-      }),
-    ],
+    {
+      generator: 'tsgo',
+      tsgo: { moduleUrl, path: tsserverPath },
+      tsconfig: fixture('fake-js/declarations/basic.tsconfig.json'),
+    },
   )
   expect(snapshot).toMatchSnapshot()
 })
@@ -139,15 +137,13 @@ test('emits package sources through referenced projects', async () => {
       await symlink(path.join(fixtureDir, target), link, 'junction')
     }),
   )
-  const { snapshot } = await rolldownBuild(
+  const { snapshot } = await buildDts(
     path.join(fixtureDir, 'app/src/index.ts'),
-    [
-      dts({
-        generator: 'tsgo',
-        tsconfig: path.join(fixtureDir, 'app/tsconfig.json'),
-        tsgo: { moduleUrl },
-      }),
-    ],
+    {
+      generator: 'tsgo',
+      tsconfig: path.join(fixtureDir, 'app/tsconfig.json'),
+      tsgo: { moduleUrl },
+    },
   )
 
   expect(snapshot).toContain('readonly value: string')

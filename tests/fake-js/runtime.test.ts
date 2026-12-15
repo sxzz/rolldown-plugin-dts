@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { buildDts, fixture } from '../utils.ts'
 
 // `rolldownBuild` disables tree-shaking, so Rolldown includes its whole
 // runtime. Without code splitting, the runtime is inlined into the chunk.
 test('drops the inlined runtime import', async () => {
-  const { snapshot } = await rolldownBuild(
+  const { snapshot } = await buildDts(
     fixture('fake-js/declarations/declare-module.ts'),
-    [dts({ dtsOnly: true })],
+    { dtsOnly: true },
     { platform: 'node' },
     { codeSplitting: false },
   )
@@ -16,9 +15,9 @@ test('drops the inlined runtime import', async () => {
 })
 
 test('keeps createRequire imported by declarations', async () => {
-  const { snapshot } = await rolldownBuild(
+  const { snapshot } = await buildDts(
     fixture('fake-js/runtime/runtime-create-require.d.ts'),
-    [dts({ dtsOnly: true })],
+    { dtsOnly: true },
     { platform: 'node' },
     { codeSplitting: false },
   )
@@ -28,9 +27,9 @@ test('keeps createRequire imported by declarations', async () => {
 
 describe('rolldown runtime chunk', () => {
   test('removed when only used by dts chunks', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       fixture('fake-js/runtime/runtime-dts-only/index.ts'),
-      [dts()],
+      {},
       {},
       { preserveModules: true },
     )
@@ -44,9 +43,9 @@ describe('rolldown runtime chunk', () => {
   })
 
   test('kept when used by js chunks', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       fixture('fake-js/runtime/runtime-js/index.ts'),
-      [dts()],
+      {},
       {},
       { preserveModules: true },
     )
@@ -56,9 +55,9 @@ describe('rolldown runtime chunk', () => {
   })
 
   test('helper import dropped with keepNames', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       fixture('fake-js/runtime/runtime-dts-only/index.ts'),
-      [dts()],
+      {},
       {},
       { preserveModules: true, keepNames: true },
     )
@@ -75,9 +74,9 @@ describe('rolldown runtime chunk', () => {
   })
 
   test('helper import dropped from dts with keepNames when used by js chunks', async () => {
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       fixture('generate/source-map/basic/index.ts'),
-      [dts()],
+      {},
       {},
       { preserveModules: true, keepNames: true },
     )

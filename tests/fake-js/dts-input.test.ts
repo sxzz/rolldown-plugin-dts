@@ -1,102 +1,98 @@
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
+import { buildDts, fixture, takeWarnings } from '../utils.ts'
 
 describe('dts input', () => {
   test('binding patterns in variable declarations', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/dts-binding-pattern.d.ts')],
-      [dts({ dtsOnly: true })],
-      {},
+      { dtsOnly: true },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('renamed bindings in binding patterns', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/binding-pattern-rename/index.d.ts')],
-      [dts({ dtsOnly: true })],
-      {},
+      { dtsOnly: true },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('deconflicts renamed imports from namespace members', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/namespace-shadowed-import/index.d.ts')],
-      [dts({ dtsOnly: true })],
-      {},
+      { dtsOnly: true },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('deconflicts renamed external imports from namespace members', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/namespace-shadowed-import/index.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       { external: ['./dep.js'] },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('deconflicts renamed imports from dotted namespace members', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/namespace-shadowed-import/dotted.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       { external: ['./dep.js'] },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('deconflicts renamed imports from namespace members named like a type parameter', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/namespace-shadowed-import/type-param.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       { external: ['./dep.js'] },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('deconflicts renamed imports from nested namespace members', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/namespace-shadowed-import/nested.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       { external: ['./dep.js'] },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('deconflicts renamed imports from destructured namespace members', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [
         fixture(
           'fake-js/dts-input/namespace-shadowed-import/destructured.d.ts',
         ),
       ],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       { external: ['./handler.js'] },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('bundles namespace members named with reserved words', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       [fixture('fake-js/dts-input/namespace-shadowed-import/reserved.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
     )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('warns for CommonJS dts input syntax', async () => {
-    await rolldownBuild(
+    await buildDts(
       [
         path.resolve(
           import.meta.dirname,
           '../rollup-plugin-dts/issue-89-import-equals/index.d.ts',
         ),
       ],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
     )
 
     const warnings = takeWarnings()
@@ -115,9 +111,9 @@ describe('dts input', () => {
   test('warns to externalize CommonJS dts dependencies', async () => {
     const root = fixture('fake-js/dts-input/cjs-dts-dep-warning')
 
-    await rolldownBuild(
+    await buildDts(
       [path.join(root, 'index.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       {
         cwd: root,
       },
@@ -143,9 +139,9 @@ describe('dts input', () => {
   test('preserves external CommonJS dts import types', async () => {
     const root = fixture('fake-js/dts-input/cjs-dts-dep-external')
 
-    const { chunks } = await rolldownBuild(
+    const { chunks } = await buildDts(
       [path.join(root, 'index.d.ts')],
-      [dts({ dtsOnly: true })],
+      { dtsOnly: true },
       {
         cwd: root,
         external: 'cjs-dts-dep',

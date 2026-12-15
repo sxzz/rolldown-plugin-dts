@@ -2,14 +2,13 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import process from 'node:process'
 import { describe, expect, test } from 'vitest'
-import { dts } from '../../src/index.ts'
-import { fixture, rolldownBuild } from '../utils.ts'
+import { buildDts, fixture } from '../utils.ts'
 
 describe('tsc', () => {
   test('parallel', async () => {
-    const { snapshot } = await rolldownBuild(
+    const { snapshot } = await buildDts(
       fixture('fake-js/declarations/basic.ts'),
-      [dts({ generator: 'tsc', tsc: { parallel: true } })],
+      { generator: 'tsc', tsc: { parallel: true } },
     )
     expect(snapshot).toContain('export declare const foo: number;')
   })
