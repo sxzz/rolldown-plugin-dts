@@ -83,6 +83,51 @@ A declaration written as `export declare const x` is emitted as
   or all local;
 - it does not collide with the `export =` that `cjsDefault` emits.
 
+## Module augmentation
+
+A `declare module '...'` that augments a bundled module, e.g.
+`declare module './foo.js'` or a tsconfig `paths` alias, would point at a file
+that no longer exists once bundled. `transform` resolves its specifier with
+`this.resolve` and remembers the declaration file it resolves to.
+`renderChunk` then rewrites only the specifier to the JavaScript file of a
+chunk, relative to the current chunk, e.g. `declare module '../index.js'`. The
+body is never touched: turning it into a sibling declaration would change how
+it merges.
+
+TypeScript merges an augmentation into the export of the same name, so the
+chosen chunk must export every top-level name of the augmentation under that
+name, and the export must be the target module's declaration. The chunks are
+tried in this order, public entry paths first:
+
+1. The chunk containing the target module, which is the current chunk itself
+   for a target in the same chunk, if it is an entry.
+2. Every other entry chunk, by file name. This covers a shared chunk re-exported
+   by an entry: `declare module '../index.js'` is preferred over the hashed
+   `../index-[hash].js`.
+
+   For an entry, both its export and the target's are followed through
+   imports, re-exports and `export *` to the declaration they refer to
+   (`resolveExportOrigin` over `moduleExportsMap`), which must be the same.
+
+3. The chunk containing the target module if it is not an entry, only without
+   `minifyInternalExports`. Such a chunk exports its bindings under their own
+   names, `export { Foo$1 }`, so the declaration must be bound to the augmented
+   name in the chunk. That binding is read from the rendered code of its
+   module (`var [Foo$1] = [declarationId, ...]`) by the declaration id
+   recorded in `transform`. When another module of the chunk binds the same
+   name, deconflicting renames one of them to `Foo$1`, which then does not
+   qualify.
+
+When no chunk qualifies, or the target module is in no chunk, the augmentation
+is kept as-is with a warning: it would otherwise silently do nothing.
+
+A package name stays as it is when the package is external, unresolved or not
+bundled, since it then augments the installed package. A package bundled from
+`node_modules` is an error: the augmentation would not reach the inlined copy,
+so the package should be marked as external. Relative specifiers inside a
+bundled package, e.g. `declare module '../vanilla.mjs'`, are redirected as
+above.
+
 ## Limitations
 
 **CommonJS output is not supported.** `format: 'cjs'` throws. A `.d.ts` has no
@@ -100,19 +145,21 @@ this way should be marked as external instead.
 
 Smaller ones:
 
-- `declare module './relative'` is kept as-is and warned about, since a relative
-  module declaration means something different once the file has moved.
+- A module augmentation is only redirected to a chunk that exports the
+  augmented names unchanged, see above. Augmented names are not renamed to
+  match a shared chunk's exports.
 - Re-exporting through a namespace object (`export * as ns from '...'` consumed
   by another module) only supports type usage.
 
 ## Files
 
-| File                 | Scope                                                                                                                                                                                                                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`           | The plugin. `transform` turns a declaration file into fake JavaScript, `renderChunk` turns a bundled chunk back into declarations, and `declarationMap` connects the two. Also names the `.d.ts` chunks and drops the `.d.ts.map` files when sourcemaps are off. |
-| `exports.ts`         | Everything about the shape of the exports: what each module exports, collected during `transform`, and the `ChunkExportPlan` of a chunk — which names are type only, which declarations get their `export` keyword back, whether `export =` may be emitted.      |
-| `patch.ts`           | Statement rewrites. `rewriteImportExport` prepares imports and exports for bundling, `patchImportExport`, `patchTsNamespace` and `patchReExport` undo that and rolldown's `__exportAll` / `__reExport` helpers afterwards.                                       |
-| `dependency.ts`      | Walks a declaration for what it references: type references, type parameters, and `import('...')` types, which are hoisted into real namespace imports so rolldown can resolve them.                                                                             |
-| `runtime-binding.ts` | The encoding above: the builder and the type guards that recognise it again in a chunk.                                                                                                                                                                          |
-| `utils.ts`           | Small shared AST and comment helpers.                                                                                                                                                                                                                            |
-| `types.ts`           | The types shared across the files.                                                                                                                                                                                                                               |
+| File                     | Scope                                                                                                                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`               | The plugin. `transform` turns a declaration file into fake JavaScript, `renderChunk` turns a bundled chunk back into declarations, and `declarationMap` connects the two. Also names the `.d.ts` chunks and drops the `.d.ts.map` files when sourcemaps are off. |
+| `exports.ts`             | Everything about the shape of the exports: what each module exports, collected during `transform`, and the `ChunkExportPlan` of a chunk — which names are type only, which declarations get their `export` keyword back, whether `export =` may be emitted.      |
+| `patch.ts`               | Statement rewrites. `rewriteImportExport` prepares imports and exports for bundling, `patchImportExport`, `patchTsNamespace` and `patchReExport` undo that and rolldown's `__exportAll` / `__reExport` helpers afterwards.                                       |
+| `dependency.ts`          | Walks a declaration for what it references: type references, type parameters, and `import('...')` types, which are hoisted into real namespace imports so rolldown can resolve them.                                                                             |
+| `module-augmentation.ts` | `declare module '...'` that augments a bundled module: resolves its target in `transform` and points it at the target's chunk in `renderChunk`.                                                                                                                  |
+| `runtime-binding.ts`     | The encoding above: the builder and the type guards that recognise it again in a chunk.                                                                                                                                                                          |
+| `utils.ts`               | Small shared AST and comment helpers.                                                                                                                                                                                                                            |
+| `types.ts`               | The types shared across the files.                                                                                                                                                                                                                               |

@@ -9,13 +9,23 @@ import {
 import type {
   ChunkExportPlan,
   DeclarationInfo,
+  ExportAllInfo,
   InlineExportKind,
   ModuleExports,
+  ReExportInfo,
 } from './types.ts'
 import type { RenderedChunk, TransformPluginContext } from 'rolldown'
 import type * as t from 'yuku'
 
 //#region Module exports
+
+interface ImportInfo {
+  /** The module specifier as written, unset for `import x = ns.y` */
+  source?: string
+  /** `default`, `*` for a namespace or an alias, or the imported name */
+  imported: string
+  typeOnly: boolean
+}
 
 export async function collectModuleExports(
   context: TransformPluginContext,
@@ -23,48 +33,133 @@ export async function collectModuleExports(
   id: string,
 ): Promise<ModuleExports> {
   const info: ModuleExports = {
-    typeOnlyLocals: new Set(),
     exports: new Map(),
     reExports: [],
     exportAlls: [],
   }
+  const imports = collectImports(nodes)
+
+  // Every source is resolved concurrently and once. Resolving a source module
+  // loads it, so a barrel file with many re-exports would otherwise load them
+  // one by one and delay generating their declarations.
+  const resolving = new Map<string, Promise<string | undefined>>()
+  const tasks: Promise<void>[] = []
+  const resolveSource = (
+    specifier: string,
+    callback: (source: string | undefined) => void,
+  ) => {
+    let resolved = resolving.get(specifier)
+    if (!resolved) {
+      resolved = resolveModule(context, specifier, id)
+      resolving.set(specifier, resolved)
+    }
+    tasks.push(resolved.then(callback))
+  }
 
   for (const node of nodes) {
-    collectTypeOnlyLocals(node, info.typeOnlyLocals)
+    switch (node.type) {
+      case 'ExportNamedDeclaration': {
+        if (node.declaration) {
+          for (const name of collectDeclarationNames(node.declaration)) {
+            info.exports.set(name, { typeOnly: false, local: name })
+          }
+          break
+        }
+
+        for (const specifier of node.specifiers) {
+          const exported = nameOf(specifier.exported)
+          const local = nameOf(specifier.local)
+          const typeOnly =
+            node.exportKind === 'type' || specifier.exportKind === 'type'
+
+          if (node.source) {
+            const reExport: ReExportInfo = { local, exported, typeOnly }
+            info.reExports.push(reExport)
+            resolveSource(node.source.value, (source) => {
+              reExport.source = source
+            })
+            continue
+          }
+
+          const imported = imports.get(local)
+          if (imported?.source && imported.imported !== '*') {
+            // `import { x } from '...'` + `export { x }` re-exports `x`
+            const reExport: ReExportInfo = {
+              local: imported.imported,
+              exported,
+              typeOnly: typeOnly || imported.typeOnly,
+            }
+            info.reExports.push(reExport)
+            resolveSource(imported.source, (source) => {
+              reExport.source = source
+            })
+            continue
+          }
+
+          info.exports.set(exported, {
+            typeOnly: typeOnly || !!imported?.typeOnly,
+            // a namespace import or an alias declares nothing here
+            local: imported ? undefined : local,
+          })
+        }
+        break
+      }
+
+      case 'ExportDefaultDeclaration':
+        info.exports.set('default', { typeOnly: false })
+        break
+
+      case 'ExportAllDeclaration': {
+        const typeOnly = node.exportKind === 'type'
+        if (node.exported) {
+          info.exports.set(nameOf(node.exported), { typeOnly })
+          break
+        }
+
+        const exportAll: ExportAllInfo = {
+          rawSource: node.source.value,
+          typeOnly,
+        }
+        info.exportAlls.push(exportAll)
+        resolveSource(node.source.value, (source) => {
+          exportAll.source = source
+        })
+        break
+      }
+    }
   }
 
-  // Resolve every export source concurrently. Resolving a source module loads
-  // it, so a barrel file with many re-exports would otherwise load them one by
-  // one and delay generating their declarations.
-  const sources = await Promise.all(
-    nodes.map((node) =>
-      node.type === 'ExportNamedDeclaration' ||
-      (node.type === 'ExportAllDeclaration' && !node.exported)
-        ? resolveExportSource(context, node.source, id)
-        : undefined,
-    ),
-  )
-  for (const [i, node] of nodes.entries()) {
-    collectExportInfo(node, sources[i], info)
-  }
-
+  await Promise.all(tasks)
   return info
 }
 
-function collectTypeOnlyLocals(
-  node: t.ProgramStatement,
-  typeOnlyLocals: Set<string>,
-): void {
-  if (node.type !== 'ImportDeclaration') return
+function collectImports(nodes: t.ProgramStatement[]): Map<string, ImportInfo> {
+  const imports = new Map<string, ImportInfo>()
 
-  for (const specifier of node.specifiers) {
-    if (
-      node.importKind === 'type' ||
-      ('importKind' in specifier && specifier.importKind === 'type')
-    ) {
-      typeOnlyLocals.add(specifier.local.name)
+  for (const node of nodes) {
+    if (node.type === 'ImportDeclaration') {
+      for (const specifier of node.specifiers) {
+        imports.set(specifier.local.name, {
+          source: node.source.value,
+          imported:
+            specifier.type === 'ImportSpecifier'
+              ? nameOf(specifier.imported)
+              : specifier.type === 'ImportDefaultSpecifier'
+                ? 'default'
+                : '*',
+          typeOnly:
+            node.importKind === 'type' ||
+            ('importKind' in specifier && specifier.importKind === 'type'),
+        })
+      }
+    } else if (node.type === 'TSImportEqualsDeclaration') {
+      // `import x = require('...')` or `import x = ns.y`, an alias of unknown
+      // origin
+      imports.set(node.id.name, { imported: '*', typeOnly: false })
     }
   }
+
+  return imports
 }
 
 function collectDeclarationNames(node: t.Node): string[] {
@@ -86,70 +181,78 @@ function collectDeclarationNames(node: t.Node): string[] {
   return []
 }
 
-function isTypeOnlyExport(
-  node: t.ExportNamedDeclaration,
-  specifier: t.ExportSpecifier,
-): boolean {
-  return node.exportKind === 'type' || specifier.exportKind === 'type'
-}
-
-function collectExportInfo(
-  node: t.ProgramStatement,
-  source: string | undefined,
-  info: ModuleExports,
-): void {
-  if (node.type === 'ExportNamedDeclaration') {
-    if (node.declaration) {
-      for (const name of collectDeclarationNames(node.declaration)) {
-        info.exports.set(name, false)
-      }
-      return
-    }
-
-    for (const specifier of node.specifiers) {
-      const typeOnly = isTypeOnlyExport(node, specifier)
-
-      const exported = nameOf(specifier.exported)
-      const local = nameOf(specifier.local)
-      if (source) {
-        info.reExports.push({ source, local, exported, typeOnly })
-      } else {
-        info.exports.set(exported, typeOnly || info.typeOnlyLocals.has(local))
-      }
-    }
-    return
-  }
-
-  if (node.type === 'ExportDefaultDeclaration') {
-    info.exports.set('default', false)
-    return
-  }
-
-  if (node.type !== 'ExportAllDeclaration') return
-
-  if (node.exported) {
-    info.exports.set(nameOf(node.exported), node.exportKind === 'type')
-    return
-  }
-
-  info.exportAlls.push({
-    source,
-    rawSource: node.source.value,
-    typeOnly: node.exportKind === 'type',
-  })
-}
-
-async function resolveExportSource(
+async function resolveModule(
   context: TransformPluginContext,
-  source: t.StringLiteral | null | undefined,
+  specifier: string,
   importer: string,
 ): Promise<string | undefined> {
-  if (!source) return
-
-  const resolved = await context.resolve(source.value, importer)
+  const resolved = await context.resolve(specifier, importer)
   if (!resolved || resolved.external) return
 
   return resolved.id
+}
+
+/** The declaration an export refers to: its module and its local name */
+export interface ExportOrigin {
+  id: string
+  local: string
+}
+
+/**
+ * Follows an export through imports, re-exports and `export *` to the module
+ * that declares it. Returns nothing when that cannot be told for sure, e.g.
+ * for a namespace, an external module or an ambiguous `export *`.
+ */
+export function resolveExportOrigin(
+  moduleExportsMap: Map<string, ModuleExports>,
+  id: string,
+  name: string,
+  seen: Set<string> = new Set(),
+): ExportOrigin | undefined {
+  const key = `${id}\0${name}`
+  if (seen.has(key)) return
+  seen.add(key)
+
+  const info = moduleExportsMap.get(id)
+  if (!info) return
+
+  const exported = info.exports.get(name)
+  if (exported) {
+    return exported.local === undefined
+      ? undefined
+      : { id, local: exported.local }
+  }
+
+  const reExport = info.reExports.find(({ exported }) => exported === name)
+  if (reExport) {
+    return reExport.source
+      ? resolveExportOrigin(
+          moduleExportsMap,
+          reExport.source,
+          reExport.local,
+          seen,
+        )
+      : undefined
+  }
+
+  if (name === 'default') return
+  let origin: ExportOrigin | undefined
+  for (const exportAll of info.exportAlls) {
+    if (!exportAll.source) continue
+    const found = resolveExportOrigin(
+      moduleExportsMap,
+      exportAll.source,
+      name,
+      new Set(seen),
+    )
+    if (!found) continue
+    // TypeScript does not export a name that two `export *` provide
+    if (origin && (origin.id !== found.id || origin.local !== found.local)) {
+      return
+    }
+    origin = found
+  }
+  return origin
 }
 
 // #endregion
@@ -244,6 +347,11 @@ export type ResolvedModuleExports = ReadonlyMap<
 /**
  * Resolves the exports of every module through re-exports and `export *`.
  * The result is shared by all chunks of a build and must not be mutated.
+ *
+ * Whether an export is type only is a fixed point: a name is type only until
+ * any path exports it as a value. A re-export takes the value of its source
+ * once that is known, and falls back to its own syntax when the source never
+ * exports the name.
  */
 export function resolveAllModuleExports(
   moduleExportsMap: Map<string, ModuleExports>,
@@ -251,47 +359,100 @@ export function resolveAllModuleExports(
   const exportsByModule = new Map<string, Map<string, boolean>>()
 
   for (const [id, info] of moduleExportsMap) {
-    exportsByModule.set(id, new Map(info.exports))
+    exportsByModule.set(
+      id,
+      new Map(
+        Array.from(info.exports, ([name, { typeOnly }]) => [name, typeOnly]),
+      ),
+    )
   }
 
-  let changed = true
-  while (changed) {
-    changed = false
+  const propagate = () => {
+    let changed = true
+    while (changed) {
+      changed = false
 
-    for (const [id, info] of moduleExportsMap) {
-      const exports = exportsByModule.get(id)!
+      for (const [id, info] of moduleExportsMap) {
+        const exports = exportsByModule.get(id)!
 
-      for (const reExport of info.reExports) {
-        const sourceExports = reExport.source
-          ? exportsByModule.get(reExport.source)
-          : undefined
-        const sourceTypeOnly = sourceExports?.get(reExport.local) ?? false
-        if (
-          setExportTypeOnly(
-            exports,
-            reExport.exported,
-            reExport.typeOnly || sourceTypeOnly,
-          )
-        ) {
-          changed = true
-        }
-      }
-
-      for (const exportAll of info.exportAlls) {
-        if (!exportAll.source) continue
-
-        const sourceExports = exportsByModule.get(exportAll.source)
-        if (!sourceExports) continue
-
-        for (const [name, typeOnly] of sourceExports) {
-          if (name === 'default') continue
-          if (
-            setExportTypeOnly(exports, name, exportAll.typeOnly || typeOnly)
-          ) {
+        for (const reExport of info.reExports) {
+          const sourceExports =
+            reExport.source && exportsByModule.get(reExport.source)
+          let typeOnly = reExport.typeOnly
+          if (sourceExports) {
+            const sourceTypeOnly = sourceExports.get(reExport.local)
+            // not known yet, or never exported by the source
+            if (sourceTypeOnly === undefined) continue
+            typeOnly ||= sourceTypeOnly
+          }
+          if (setExportTypeOnly(exports, reExport.exported, typeOnly)) {
             changed = true
           }
         }
+
+        for (const exportAll of info.exportAlls) {
+          if (!exportAll.source) continue
+
+          const sourceExports = exportsByModule.get(exportAll.source)
+          if (!sourceExports) continue
+
+          for (const [name, typeOnly] of sourceExports) {
+            if (name === 'default') continue
+            if (
+              setExportTypeOnly(exports, name, exportAll.typeOnly || typeOnly)
+            ) {
+              changed = true
+            }
+          }
+        }
       }
+    }
+  }
+
+  // A re-export of a name its source never exports, e.g. one that comes from
+  // `export * from 'external'`, gets the type-only-ness of its own syntax,
+  // which then propagates further. A re-export forwarding another one that
+  // still waits for this fallback, directly or through `export *`, waits as
+  // well, so that it takes the fallback's value instead of its own. Only a
+  // cycle falls back at once.
+  for (;;) {
+    propagate()
+
+    const unresolved: [Map<string, boolean>, ReExportInfo][] = []
+    const waiting = new Set<string>()
+    for (const [id, info] of moduleExportsMap) {
+      const exports = exportsByModule.get(id)!
+      for (const reExport of info.reExports) {
+        if (exports.has(reExport.exported)) continue
+        unresolved.push([exports, reExport])
+        waiting.add(`${id}\0${reExport.exported}`)
+      }
+    }
+    if (!unresolved.length) break
+
+    // whether a module may still get the name from a fallback, directly or
+    // through its `export *`
+    const isWaiting = (
+      id: string,
+      name: string,
+      seen = new Set<string>(),
+    ): boolean => {
+      const key = `${id}\0${name}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      if (waiting.has(key)) return true
+      if (name === 'default') return false
+      return !!moduleExportsMap
+        .get(id)
+        ?.exportAlls.some(
+          ({ source }) => !!source && isWaiting(source, name, seen),
+        )
+    }
+    const ready = unresolved.filter(
+      ([, { source, local }]) => !source || !isWaiting(source, local),
+    )
+    for (const [exports, reExport] of ready.length ? ready : unresolved) {
+      exports.set(reExport.exported, reExport.typeOnly)
     }
   }
 

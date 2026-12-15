@@ -580,5 +580,7 @@ interface c {}
 declare const runtime = 1;
 interface Local {}
 declare class TypeOnlyClass {}
-export { A as RuntimeA, type A as TypeA, type A as TypeC, type B as TypeB, type TypeOnlyClass, type all, type c, type namespace_d_exports as ns, runtime, type Local as typeOnly };"
+declare class ImportedClass {}
+declare class NamedChainClass {}
+export { type ImportedClass, type NamedChainClass, A as RuntimeA, type A as TypeA, type A as TypeC, type B as TypeB, type TypeOnlyClass, type all, type c, type namespace_d_exports as ns, runtime, type Local as typeOnly };"
 `;

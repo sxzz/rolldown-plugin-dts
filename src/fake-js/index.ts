@@ -24,6 +24,10 @@ import {
   type ResolvedModuleExports,
 } from './exports.ts'
 import {
+  renderAugmentation,
+  resolveAugmentation,
+} from './module-augmentation.ts'
+import {
   patchImportExport,
   patchReExport,
   patchTsNamespace,
@@ -51,6 +55,7 @@ import {
 import type { OptionsResolved } from '../options.ts'
 import type {
   DeclarationInfo,
+  LocalDeclaration,
   ModuleExports,
   NamespaceMap,
   TypeParams,
@@ -61,6 +66,7 @@ import type {
   OutputBundle,
   OutputChunk,
   Plugin,
+  PluginContext,
   RenderedChunk,
   SourceMapInput,
   TransformPluginContext,
@@ -93,6 +99,10 @@ export function createFakeJsPlugin({
   const commentsMap = new Map<string /* filename */, t.Comment[]>()
   const fileCommentsMap = new Map<string /* filename */, t.Comment[]>()
   const moduleExportsMap = new Map<string /* filename */, ModuleExports>()
+  const localDeclarationsMap = new Map<
+    string /* filename */,
+    Map<string /* local */, LocalDeclaration>
+  >()
   // Resolving the re-export graph walks every module, so it is computed once
   // and shared by all chunks instead of once per chunk, which is quadratic
   // with one chunk per module (e.g. `preserveModules`).
@@ -108,6 +118,7 @@ export function createFakeJsPlugin({
       // Rolldown's dev engine reuses cached transforms and is not supported.
       declarationMap.clear()
       moduleExportsMap.clear()
+      localDeclarationsMap.clear()
       resolvedModuleExports = undefined
       commentsMap.clear()
       fileCommentsMap.clear()
@@ -217,6 +228,8 @@ export function createFakeJsPlugin({
     moduleExportsMap.set(id, await collectModuleExports(this, program.body, id))
     resolvedModuleExports = undefined
     const identifierMap: Record<string, number> = Object.create(null)
+    const localDeclarations = new Map<string, LocalDeclaration>()
+    localDeclarationsMap.set(id, localDeclarations)
 
     if (!warnedCjsDtsInputs.has(id) && program.body.some(isCjsDtsInputSyntax)) {
       warnedCjsDtsInputs.add(id)
@@ -269,16 +282,10 @@ export function createFakeJsPlugin({
       const sideEffect =
         stmt.type === 'TSModuleDeclaration' && stmt.kind !== 'namespace'
 
-      if (
-        sideEffect &&
-        stmt.type === 'TSModuleDeclaration' &&
-        is.StringLiteral(stmt.id) &&
-        stmt.id.value[0] === '.'
-      ) {
-        this.warn(
-          `\`declare module ${JSON.stringify(stmt.id.value)}\` will be kept as-is in the output. Relative module declaration may cause unexpected issues. Found in ${id}.`,
-        )
-      }
+      const augmentation =
+        sideEffect && stmt.type === 'TSModuleDeclaration'
+          ? await resolveAugmentation(this, stmt, id)
+          : undefined
 
       const isDefaultExport = stmt.type === 'ExportDefaultDeclaration'
       const isExportDecl =
@@ -371,7 +378,15 @@ export function createFakeJsPlugin({
             ? 'named'
             : undefined,
         comments: decl.comments && [...decl.comments],
+        augmentation,
       })
+      if (!sideEffect) {
+        for (const [index, { name }] of bindings.entries()) {
+          if (!localDeclarations.has(name)) {
+            localDeclarations.set(name, { declarationId, index })
+          }
+        }
+      }
 
       const declarationIdNode = b.Literal({
         value: declarationId,
@@ -497,9 +512,10 @@ export function createFakeJsPlugin({
   }
 
   function renderChunk(
+    this: PluginContext,
     code: string,
     chunk: RenderedChunk,
-    _outputOptions: NormalizedOutputOptions,
+    outputOptions: NormalizedOutputOptions,
     meta: RenderChunkMeta,
   ) {
     if (!RE_DTS.test(chunk.fileName)) {
@@ -535,9 +551,10 @@ export function createFakeJsPlugin({
       cjsDefault,
     )
 
-    function renderStatement(
+    // an arrow function, so that `this` is the plugin context
+    const renderStatement = (
       node: t.ProgramStatement,
-    ): t.ProgramStatement | null | false {
+    ): t.ProgramStatement | null | false => {
       if (isHelperImport(node)) return null
       if (isRuntimeChunkImport(node, chunk, meta)) return null
       if (node.type === 'ExpressionStatement') return null
@@ -632,6 +649,21 @@ export function createFakeJsPlugin({
           runtimeToTSEntityName(node.left)
         },
       })
+
+      if (declaration.augmentation) {
+        renderAugmentation(
+          this,
+          declaration.decl as t.TSModuleDeclaration,
+          declaration.augmentation,
+          chunk,
+          {
+            chunks: meta.chunks,
+            moduleExportsMap,
+            localDeclarationsMap,
+            minifyInternalExports: outputOptions.minifyInternalExports,
+          },
+        )
+      }
 
       const kind = exportPlan.inlineKinds.get(declarationId!)
       const rendered = kind

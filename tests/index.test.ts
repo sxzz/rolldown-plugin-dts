@@ -971,6 +971,17 @@ test('type-only export', async () => {
   expect(snapshot).toMatchSnapshot()
 })
 
+// The names come from an external `export *`, so their type-only-ness is
+// only known from the re-exports in between.
+test('type-only export of external names', async () => {
+  const { snapshot } = await rolldownBuild(
+    [path.resolve(dirname, 'fixtures/type-only-export-external/index.d.ts')],
+    [dts({ dtsOnly: true })],
+    { external: ['external-pkg'] },
+  )
+  expect(snapshot).toContain('export type { Direct, ViaStar }')
+})
+
 test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(

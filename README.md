@@ -293,6 +293,13 @@ The following declaration input cannot be bundled:
 
 Mark dependencies that use unsupported declaration syntax as external.
 
+A module augmentation of a bundled file, such as `declare module './foo.js'`,
+is redirected to the output file that contains `foo`, or to an entry that
+re-exports it. That file must export every augmented declaration under its
+original name; otherwise the augmentation is kept as-is and a warning is
+reported. Augmenting a package that is bundled from `node_modules`, such as
+`declare module 'some-pkg'`, is an error: mark the package as external.
+
 ## Credits
 
 [rollup-plugin-dts](https://github.com/Swatinem/rollup-plugin-dts) (LGPL-3.0),
