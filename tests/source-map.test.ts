@@ -7,8 +7,8 @@ import { dts } from '../src/index.ts'
 import { build, fixture, rolldownBuild, takeWarnings } from './utils.ts'
 
 const tempDir = path.join(import.meta.dirname, 'temp')
-const input = fixture('source-map/index.ts')
-const tsconfig = fixture('source-map/tsconfig.json')
+const input = fixture('source-map/basic/index.ts')
+const tsconfig = fixture('source-map/basic/tsconfig.json')
 const tsgoModuleUrl = import.meta.resolve('typescript-next')
 
 beforeAll(async () => {
@@ -23,8 +23,8 @@ function validateSourceMap(sourcemap: string) {
   expect(consumer.file).toBe('index.d.ts')
   expect(consumer.sourcesContent).toBeUndefined()
   expect(consumer.sources).toEqual([
-    '../../fixtures/source-map/mod.ts',
-    '../../fixtures/source-map/index.ts',
+    '../../fixtures/source-map/basic/mod.ts',
+    '../../fixtures/source-map/basic/index.ts',
   ])
   const mappings: any[] = []
   consumer.eachMapping((mapping) => {
@@ -115,7 +115,7 @@ test.each([true, false])(
           tsgo: { moduleUrl: tsgoModuleUrl },
           tsconfig: declarationMap
             ? tsconfig
-            : fixture('source-map/tsconfig-no-declaration-map.json'),
+            : fixture('source-map/basic/tsconfig-no-declaration-map.json'),
           sourcemap: true,
           dtsOnly: true,
           logger,
@@ -142,7 +142,7 @@ test.each([true, false])(
 
 // https://github.com/rolldown/tsdown/issues/426
 describe('default export binding', () => {
-  const root = fixture('source-map-default-export')
+  const root = fixture('source-map/default-export')
   const generators = {
     tsc: { generator: 'tsc', tsc: { newContext: true } },
     tsgo: { generator: 'tsgo', tsgo: { moduleUrl: tsgoModuleUrl } },
@@ -225,7 +225,7 @@ describe('default export binding', () => {
 // https://github.com/rolldown/tsdown/issues/975
 test('empty dts chunk does not break output sourcemap', async () => {
   await rolldownBuild(
-    fixture('empty-chunk/index.ts'),
+    fixture('source-map/empty-chunk/index.ts'),
     [dts()],
     {},
     { sourcemap: true, preserveModules: true },

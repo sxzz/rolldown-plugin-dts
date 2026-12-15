@@ -5,7 +5,7 @@ import { fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 
 describe('tsc', () => {
   test('typescript compiler', async () => {
-    const root = fixture('tsc')
+    const root = fixture('tsc/multi-entry')
     const { snapshot } = await rolldownBuild(
       [path.resolve(root, 'entry1.ts'), path.resolve(root, 'entry2.ts')],
       [
@@ -23,18 +23,21 @@ describe('tsc', () => {
   })
 
   test('multi declarations', async () => {
-    const { snapshot } = await rolldownBuild(fixture('multi-decls/index.ts'), [
-      dts({
-        dtsOnly: true,
-        compilerOptions: { isolatedDeclarations: false },
-      }),
-    ])
+    const { snapshot } = await rolldownBuild(
+      fixture('tsc/multi-decls/index.ts'),
+      [
+        dts({
+          dtsOnly: true,
+          compilerOptions: { isolatedDeclarations: false },
+        }),
+      ],
+    )
     expect(snapshot).toMatchSnapshot()
   })
 
   test('arktype', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('arktype.ts'),
+      fixture('tsc/arktype.ts'),
       [
         dts({
           compilerOptions: {
@@ -49,14 +52,17 @@ describe('tsc', () => {
   })
 
   test('import JSON', async () => {
-    const { snapshot } = await rolldownBuild(fixture('import-json/index.ts'), [
-      dts({
-        compilerOptions: {
-          isolatedDeclarations: false,
-        },
-        dtsOnly: true,
-      }),
-    ])
+    const { snapshot } = await rolldownBuild(
+      fixture('tsc/import-json/index.ts'),
+      [
+        dts({
+          compilerOptions: {
+            isolatedDeclarations: false,
+          },
+          dtsOnly: true,
+        }),
+      ],
+    )
 
     expect(takeWarnings()).toEqual([])
     expect(snapshot).toMatchSnapshot()
@@ -64,7 +70,7 @@ describe('tsc', () => {
 
   test('rename infer', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('infer-renaming.ts'),
+      fixture('tsc/infer-renaming.ts'),
       [
         dts({
           compilerOptions: {
@@ -80,7 +86,7 @@ describe('tsc', () => {
 
   test('accessor in type literal', async () => {
     const { snapshot } = await rolldownBuild(
-      fixture('accessor-in-type-literal.ts'),
+      fixture('tsc/accessor-in-type-literal.ts'),
       [
         dts({
           generator: 'tsc',

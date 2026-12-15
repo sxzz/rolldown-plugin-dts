@@ -161,7 +161,7 @@ export const options = pluginB(pluginA(define({ base: true, a: true, b: true }))
 
   test('targets a package bundled from node_modules', async () => {
     const { chunks, snapshot, warnings } = await build(
-      fixture('module-augmentation-pkg/index.ts'),
+      fixture('module-augmentation/pkg/index.ts'),
     )
     expect(warnings).toEqual([])
     expect(snapshot).toMatchSnapshot()
@@ -246,7 +246,7 @@ export const foo: Parameters<typeof a>[0] = { foo: '', a: '' }
 
   test('rejects augmenting a package bundled from node_modules', async () => {
     await expect(
-      build(fixture('module-augmentation-pkg/inlined.ts')),
+      build(fixture('module-augmentation/pkg/inlined.ts')),
     ).rejects.toThrow(
       /`declare module "aug-pkg\/vanilla"` in .+ augments a package that is bundled into the output .+ Mark the package as external\./,
     )
@@ -254,7 +254,7 @@ export const foo: Parameters<typeof a>[0] = { foo: '', a: '' }
 
   test('keeps augmenting a package that is not bundled', async () => {
     const { snapshot, warnings } = await build(
-      fixture('module-augmentation-pkg/not-bundled.ts'),
+      fixture('module-augmentation/pkg/not-bundled.ts'),
     )
     expect(warnings).toEqual([])
     expect(snapshot).toContain('declare module "aug-pkg/vanilla"')

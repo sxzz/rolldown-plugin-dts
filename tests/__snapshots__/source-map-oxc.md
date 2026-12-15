@@ -30,5 +30,5 @@ export { mod_d_exports as Mod };
 ## index.d.ts.map
 
 ```map
-{"version":3,"file":"index.d.ts","names":[],"sources":["../../fixtures/source-map/mod.ts","../../fixtures/source-map/index.ts"],"mappings":";;;cAAa;qBCAA;qBAEA;KAIR;wBACW,GAAG,OAAO;iBAIT;EACf;IACE;;EAEF;EACA;;yBAGe;OACH;OACA,IAAI,KAAK;OACT;IACV"}
+{"version":3,"file":"index.d.ts","names":[],"sources":["../../fixtures/source-map/basic/mod.ts","../../fixtures/source-map/basic/index.ts"],"mappings":";;;cAAa;qBCAA;qBAEA;KAIR;wBACW,GAAG,OAAO;iBAIT;EACf;IACE;;EAEF;EACA;;yBAGe;OACH;OACA,IAAI,KAAK;OACT;IACV"}
 ```

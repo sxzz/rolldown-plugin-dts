@@ -21,7 +21,7 @@ test('custom generator', async () => {
     },
   }
 
-  const { snapshot } = await rolldownBuild(fixture('basic.ts'), [
+  const { snapshot } = await rolldownBuild(fixture('common/basic.ts'), [
     dts({ generator, tsconfig: false, dtsOnly: true }),
   ])
 
@@ -35,12 +35,15 @@ test('custom generator', async () => {
 })
 
 test('isolated declaration error', async () => {
-  const error = await rolldownBuild(fixture('isolated-decl-error.ts'), [
-    dts({
-      dtsOnly: true,
-      generator: 'oxc',
-    }),
-  ]).catch((error: any) => error)
+  const error = await rolldownBuild(
+    fixture('generator/isolated-decl-error.ts'),
+    [
+      dts({
+        dtsOnly: true,
+        generator: 'oxc',
+      }),
+    ],
+  ).catch((error: any) => error)
   expect(String(error)).toContain(
     `Function must have an explicit return type annotation with --isolatedDeclarations.`,
   )

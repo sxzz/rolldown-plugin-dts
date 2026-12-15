@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { dts, type Options } from '../../src/index.ts'
 import { fixture, rolldownBuild } from '../utils.ts'
 
-export const root: string = fixture('typecheck')
+export const root: string = fixture('typecheck/basic')
 export const entry: string = path.join(root, 'index.ts')
 export const tsconfig: string = path.join(root, 'tsconfig.json')
 

@@ -18,7 +18,7 @@ export declare class Cls {
 }
 export {};
 // basic.js
-// tests/fixtures/basic.ts
+// tests/fixtures/common/basic.ts
 const foo = 42;
 function fn(arg0, opt) {}
 let Enum = /* @__PURE__ */ function(Enum) {

@@ -6,7 +6,7 @@ import { LanguageContext } from '../custom-language.ts'
 import { loadTsgoApi } from '../tsgo.ts'
 import { TsgoGenerator } from './tsgo.ts'
 
-const root = fixture('tsgo-vfs')
+const root = fixture('tsgo/vfs')
 const moduleUrl = import.meta.resolve('typescript-next')
 const tsconfig = path.join(root, 'tsconfig.json')
 const a = path.join(root, 'a.ts')
@@ -198,7 +198,7 @@ test.each([
 ] as const)(
   '%s re-checks programs on rebuilds',
   async (compiler, moduleUrl) => {
-    const root = fixture('typecheck')
+    const root = fixture('typecheck/basic')
     const entry = path.join(root, 'index.ts')
     const generator = new TsgoGenerator({
       compiler,

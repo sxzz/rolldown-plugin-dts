@@ -4,7 +4,7 @@ import { fixture, rolldownBuild } from './utils.ts'
 
 // Test alias mapping based on rolldown input option
 test('input alias', async () => {
-  const root = fixture('alias')
+  const root = fixture('output/alias')
   const { snapshot, chunks } = await rolldownBuild(
     // A mapping from output chunk names to input files. This mapping should
     // be used in both JS and DTS outputs.
@@ -27,7 +27,7 @@ test('input alias', async () => {
 })
 
 test('entry option - include glob', async () => {
-  const root = fixture('alias')
+  const root = fixture('output/alias')
   const { chunks } = await rolldownBuild(
     {
       output1: 'input1.ts',
@@ -45,7 +45,7 @@ test('entry option - include glob', async () => {
 })
 
 test('entry option - negation glob', async () => {
-  const root = fixture('alias')
+  const root = fixture('output/alias')
   const { chunks } = await rolldownBuild(
     {
       output1: 'input1.ts',
@@ -68,7 +68,7 @@ test('entry option - negation glob', async () => {
 })
 
 test('entry option - does not add non-entry files', async () => {
-  const root = fixture('alias')
+  const root = fixture('output/alias')
   const { chunks } = await rolldownBuild(
     { output1: 'input1.ts' },
     [dts({ entry: '**/*.ts', cwd: root })],
@@ -83,7 +83,7 @@ test('entry option - does not add non-entry files', async () => {
 describe('entryFileNames', () => {
   test('.mjs -> .d.mts', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('basic.ts')],
+      [fixture('common/basic.ts')],
       [dts()],
       {},
       {
@@ -97,7 +97,7 @@ describe('entryFileNames', () => {
 
   test('.cjs -> .d.cts', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('basic.ts')],
+      [fixture('common/basic.ts')],
       [dts()],
       {},
       {
@@ -111,7 +111,7 @@ describe('entryFileNames', () => {
 
   test('.mjs -> .d.mts with custom chunk name', async () => {
     const { chunks } = await rolldownBuild(
-      { custom: fixture('basic.ts') },
+      { custom: fixture('common/basic.ts') },
       [dts()],
       {},
       { entryFileNames: '[name].mjs' },
@@ -123,7 +123,7 @@ describe('entryFileNames', () => {
 
   test('preserves invalid extension', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('basic.ts')],
+      [fixture('common/basic.ts')],
       [dts()],
       {},
       {
@@ -137,7 +137,7 @@ describe('entryFileNames', () => {
 
   test('same-name output (for JS & DTS)', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('same-name/index.ts')],
+      [fixture('output/same-name/index.ts')],
       [dts()],
       {},
       {
@@ -151,7 +151,7 @@ describe('entryFileNames', () => {
 
   test('default chunk name', async () => {
     const { chunks, snapshot } = await rolldownBuild(
-      [fixture('alias/input1.ts'), fixture('alias/input2.ts')],
+      [fixture('output/alias/input1.ts'), fixture('output/alias/input2.ts')],
       [dts({ dtsOnly: true })],
       {},
       {
@@ -172,8 +172,8 @@ describe('entryFileNames', () => {
   test('custom chunk name', async () => {
     const { snapshot, chunks } = await rolldownBuild(
       [
-        fixture('dts-multi-input/input1.d.ts'),
-        fixture('dts-multi-input/input2.d.ts'),
+        fixture('dts-input/multi-input/input1.d.ts'),
+        fixture('dts-input/multi-input/input2.d.ts'),
       ],
       [dts({ dtsOnly: true })],
       {},
@@ -197,8 +197,8 @@ describe('entryFileNames', () => {
   test('respects dts extension from a naming function in unbundled dts-only builds', async () => {
     const { chunks } = await rolldownBuild(
       {
-        cache: fixture('dts-only-out-extension/cache.ts'),
-        event: fixture('dts-only-out-extension/event.ts'),
+        cache: fixture('output/dts-only-out-extension/cache.ts'),
+        event: fixture('output/dts-only-out-extension/event.ts'),
       },
       [dts({ dtsOnly: true })],
       {},
@@ -230,8 +230,8 @@ describe('entryFileNames', () => {
     const names: string[] = []
     const { chunks } = await rolldownBuild(
       {
-        cache: fixture('dts-only-out-extension/cache.ts'),
-        event: fixture('dts-only-out-extension/event.ts'),
+        cache: fixture('output/dts-only-out-extension/cache.ts'),
+        event: fixture('output/dts-only-out-extension/event.ts'),
       },
       [dts({ dtsOnly: true })],
       {},
@@ -260,7 +260,7 @@ describe('entryFileNames', () => {
 
 test('manualChunks', async () => {
   const { snapshot, chunks } = await rolldownBuild(
-    fixture('manual-chunk/entry.ts'),
+    fixture('output/manual-chunk/entry.ts'),
     [dts({ dtsOnly: true })],
     {},
     {
@@ -275,7 +275,7 @@ test('manualChunks', async () => {
 
 test('codeSplitting', async () => {
   const { snapshot, chunks } = await rolldownBuild(
-    fixture('manual-chunk/entry.ts'),
+    fixture('output/manual-chunk/entry.ts'),
     [dts({ dtsOnly: true })],
     {},
     {

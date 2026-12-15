@@ -45,7 +45,7 @@ test('tsc eager type-checks the whole program', async () => {
 })
 
 test('tsc eager reports declaration errors', async () => {
-  const root = fixture('typecheck-declaration')
+  const root = fixture('typecheck/declaration')
   // The error is in a file of the program that emits no declaration.
   await expect(
     rolldownBuild(path.join(root, 'entry.ts'), [

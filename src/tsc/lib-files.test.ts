@@ -6,7 +6,7 @@ import { createContext } from './context.ts'
 import { tscEmit } from './index.ts'
 
 function getLibFile(target: 'esnext' | 'es2015') {
-  const id = fixture('basic.ts')
+  const id = fixture('common/basic.ts')
   const context = createContext()
   tscEmit({
     // Only the file and the lib under test, so programs are quick to create.

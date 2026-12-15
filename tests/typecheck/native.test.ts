@@ -56,7 +56,7 @@ test.each<[string, Options]>([
   ['tsgo', { generator: 'tsgo', tsgo }],
   ['tsrs', { generator: 'tsrs', tsrs }],
 ])('%s reports declaration errors', async (_, options) => {
-  const root = fixture('typecheck-declaration')
+  const root = fixture('typecheck/declaration')
   // The error is in a file of the program that emits no declaration.
   await expect(
     rolldownBuild(path.join(root, 'entry.ts'), [

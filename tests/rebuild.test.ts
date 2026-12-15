@@ -9,7 +9,7 @@ import type { Plugin, TransformResult } from 'rolldown'
 test('file doc comment removed before a rebuild', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dts-file-doc-comment-'))
   try {
-    await cp(fixture('file-doc-comment'), dir, {
+    await cp(fixture('declarations/file-doc-comment'), dir, {
       recursive: true,
     })
     const input = path.join(dir, 'index.ts')

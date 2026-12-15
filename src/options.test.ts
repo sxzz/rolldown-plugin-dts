@@ -121,7 +121,7 @@ function mockInstalled([ts, custom]: Installed) {
 
 afterEach(() => mockRequire())
 
-const TSCONFIG = 'tests/fixtures/basic.tsconfig.json'
+const TSCONFIG = 'tests/fixtures/common/basic.tsconfig.json'
 
 const volarLanguage: CustomLanguage = {
   extensionPatterns: [/\.svelte$/],

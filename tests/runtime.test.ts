@@ -6,7 +6,7 @@ import { fixture, rolldownBuild } from './utils.ts'
 // runtime. Without code splitting, the runtime is inlined into the chunk.
 test('drops the inlined runtime import', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('declare-module.ts'),
+    fixture('declarations/declare-module.ts'),
     [dts({ dtsOnly: true })],
     { platform: 'node' },
     { codeSplitting: false },
@@ -17,7 +17,7 @@ test('drops the inlined runtime import', async () => {
 
 test('keeps createRequire imported by declarations', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('runtime-create-require.d.ts'),
+    fixture('runtime/runtime-create-require.d.ts'),
     [dts({ dtsOnly: true })],
     { platform: 'node' },
     { codeSplitting: false },
@@ -29,7 +29,7 @@ test('keeps createRequire imported by declarations', async () => {
 describe('rolldown runtime chunk', () => {
   test('removed when only used by dts chunks', async () => {
     const { chunks } = await rolldownBuild(
-      fixture('runtime-dts-only/index.ts'),
+      fixture('runtime/runtime-dts-only/index.ts'),
       [dts()],
       {},
       { preserveModules: true },
@@ -45,7 +45,7 @@ describe('rolldown runtime chunk', () => {
 
   test('kept when used by js chunks', async () => {
     const { chunks } = await rolldownBuild(
-      fixture('runtime-js/index.ts'),
+      fixture('runtime/runtime-js/index.ts'),
       [dts()],
       {},
       { preserveModules: true },
@@ -57,7 +57,7 @@ describe('rolldown runtime chunk', () => {
 
   test('helper import dropped with keepNames', async () => {
     const { chunks } = await rolldownBuild(
-      fixture('runtime-dts-only/index.ts'),
+      fixture('runtime/runtime-dts-only/index.ts'),
       [dts()],
       {},
       { preserveModules: true, keepNames: true },
@@ -76,7 +76,7 @@ describe('rolldown runtime chunk', () => {
 
   test('helper import dropped from dts with keepNames when used by js chunks', async () => {
     const { chunks } = await rolldownBuild(
-      fixture('source-map/index.ts'),
+      fixture('source-map/basic/index.ts'),
       [dts()],
       {},
       { preserveModules: true, keepNames: true },

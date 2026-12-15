@@ -8,7 +8,7 @@ const external = ['vue', /^@vue/]
 describe('volar', () => {
   describe('vue', () => {
     test('vue-sfc w/ ts-compiler', async () => {
-      const root = fixture('vue-sfc')
+      const root = fixture('custom-language/vue-sfc')
       const { snapshot } = await rolldownBuild(
         path.resolve(root, 'main.ts'),
         [
@@ -26,7 +26,7 @@ describe('volar', () => {
     })
 
     test('vue-sfc w/ parallel ts-compiler', async () => {
-      const root = fixture('vue-sfc')
+      const root = fixture('custom-language/vue-sfc')
       const { snapshot } = await rolldownBuild(
         path.resolve(root, 'main.ts'),
         [
@@ -47,7 +47,7 @@ describe('volar', () => {
     })
 
     test('vue-sfc w/ ts-compiler w/ vueCompilerOptions in tsconfig', async () => {
-      const root = fixture('vue-sfc-fallthrough')
+      const root = fixture('custom-language/vue-sfc-fallthrough')
       const { snapshot } = await rolldownBuild(
         path.resolve(root, 'main.ts'),
         [
@@ -63,7 +63,7 @@ describe('volar', () => {
     })
 
     test('vue-sfc via `paths` alias in a custom tsconfig', async () => {
-      const root = fixture('vue-sfc-paths')
+      const root = fixture('custom-language/vue-sfc-paths')
       const { snapshot } = await rolldownBuild(
         path.resolve(root, 'main.ts'),
         [
@@ -84,7 +84,7 @@ describe('volar', () => {
     })
 
     test('vue-sfc as entries w/o ts importer', async () => {
-      const root = fixture('vue-sfc-entries')
+      const root = fixture('custom-language/vue-sfc-entries')
       const { snapshot } = await rolldownBuild(
         [path.resolve(root, 'Foo.vue'), path.resolve(root, 'Bar.vue')],
         [

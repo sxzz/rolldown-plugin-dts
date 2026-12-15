@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { dts } from '../src/index.ts'
 import { fixture, getTsgoPath, rolldownBuild } from './utils.ts'
 
-const root = fixture('tsgo-vfs')
+const root = fixture('tsgo/vfs')
 const moduleUrl = import.meta.resolve('typescript-next')
 const tsconfig = path.join(root, 'tsconfig.json')
 const a = path.join(root, 'a.ts')
@@ -12,19 +12,19 @@ const b = path.join(root, 'b.ts')
 
 test('tsgo with custom path', async () => {
   const tsserverPath = getTsgoPath()
-  const { snapshot } = await rolldownBuild(fixture('basic.ts'), [
+  const { snapshot } = await rolldownBuild(fixture('common/basic.ts'), [
     dts({
       generator: 'tsgo',
       tsgo: { moduleUrl, path: tsserverPath },
-      tsconfig: fixture('basic.tsconfig.json'),
+      tsconfig: fixture('common/basic.tsconfig.json'),
     }),
   ])
   expect(snapshot).toMatchSnapshot()
 })
 
 test('tsgo vfs uses transformed source code', async () => {
-  const input = fixture('basic.ts')
-  const basicTsconfig = fixture('basic.tsconfig.json')
+  const input = fixture('common/basic.ts')
+  const basicTsconfig = fixture('common/basic.tsconfig.json')
   const transform = {
     name: 'transform-before-dts',
     transform: {
@@ -64,7 +64,7 @@ test('tsgo vfs uses transformed source code', async () => {
 })
 
 test('tsgo vfs infers from transformed dependencies in dtsOnly builds', async () => {
-  const fixtureDir = fixture('tsgo-vfs-dependency')
+  const fixtureDir = fixture('tsgo/vfs-dependency')
   const dep = path.join(fixtureDir, 'dep.ts')
   const { snapshot } = await rolldownBuild(path.join(fixtureDir, 'main.ts'), [
     {
@@ -93,7 +93,7 @@ test('tsgo vfs infers from transformed dependencies in dtsOnly builds', async ()
 })
 
 test('tsgo vfs keeps the package type of preloaded sources', async () => {
-  const fixtureDir = fixture('source-package-type')
+  const fixtureDir = fixture('resolve/source-package-type')
   const loaded = Promise.withResolvers<void>()
   const { chunks } = await rolldownBuild(path.join(fixtureDir, 'index.ts'), [
     dts({
@@ -123,7 +123,7 @@ test('tsgo vfs keeps the package type of preloaded sources', async () => {
 })
 
 test('emits package sources through referenced projects', async () => {
-  const fixtureDir = fixture('tsgo-project-references')
+  const fixtureDir = fixture('tsgo/project-references')
   await Promise.all(
     [
       { consumer: 'app', name: 'model', target: 'lib' },

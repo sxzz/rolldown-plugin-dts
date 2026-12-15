@@ -9,7 +9,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 describe('dts input', () => {
   test('input array', async () => {
     const { snapshot, chunks } = await rolldownBuild(
-      [fixture('dts-input.d.ts')],
+      [fixture('dts-input/dts-input.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -19,7 +19,7 @@ describe('dts input', () => {
 
   test('binding patterns in variable declarations', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-binding-pattern.d.ts')],
+      [fixture('dts-input/dts-binding-pattern.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -28,7 +28,7 @@ describe('dts input', () => {
 
   test('renamed bindings in binding patterns', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-binding-pattern-rename/index.d.ts')],
+      [fixture('dts-input/binding-pattern-rename/index.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -37,7 +37,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/index.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/index.d.ts')],
       [dts({ dtsOnly: true })],
       {},
     )
@@ -46,7 +46,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed external imports from namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/index.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/index.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -55,7 +55,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from dotted namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/dotted.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/dotted.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -64,7 +64,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from namespace members named like a type parameter', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/type-param.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/type-param.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -73,7 +73,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from nested namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/nested.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/nested.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./dep.js'] },
     )
@@ -82,7 +82,7 @@ describe('dts input', () => {
 
   test('deconflicts renamed imports from destructured namespace members', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/destructured.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/destructured.d.ts')],
       [dts({ dtsOnly: true })],
       { external: ['./handler.js'] },
     )
@@ -91,7 +91,7 @@ describe('dts input', () => {
 
   test('bundles namespace members named with reserved words', async () => {
     const { snapshot } = await rolldownBuild(
-      [fixture('dts-namespace-shadowed-import/reserved.d.ts')],
+      [fixture('dts-input/namespace-shadowed-import/reserved.d.ts')],
       [dts({ dtsOnly: true })],
     )
     expect(snapshot).toMatchSnapshot()
@@ -122,7 +122,7 @@ describe('dts input', () => {
   })
 
   test('warns to externalize CommonJS dts dependencies', async () => {
-    const root = fixture('cjs-dts-dep-warning')
+    const root = fixture('dts-input/cjs-dts-dep-warning')
 
     await rolldownBuild(
       [path.join(root, 'index.d.ts')],
@@ -150,7 +150,7 @@ describe('dts input', () => {
   })
 
   test('resolves the ESM types of a dual package', async () => {
-    const root = fixture('dual-types-dep')
+    const root = fixture('dts-input/dual-types-dep')
 
     const { chunks } = await rolldownBuild(
       [path.join(root, 'index.d.ts')],
@@ -162,7 +162,7 @@ describe('dts input', () => {
   })
 
   test('preserves external CommonJS dts import types', async () => {
-    const root = fixture('cjs-dts-dep-external')
+    const root = fixture('dts-input/cjs-dts-dep-external')
 
     const { chunks } = await rolldownBuild(
       [path.join(root, 'index.d.ts')],
@@ -180,7 +180,7 @@ describe('dts input', () => {
 
   test('input object', async () => {
     const { snapshot, chunks } = await rolldownBuild(
-      { index: fixture('dts-input.d.ts') },
+      { index: fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
     )
     expect(chunks[0].fileName).toBe('index.d.ts')
@@ -189,7 +189,7 @@ describe('dts input', () => {
 
   test('.d in chunk name', async () => {
     const { chunks } = await rolldownBuild(
-      { 'index.d': fixture('dts-input.d.ts') },
+      { 'index.d': fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
     )
     expect(chunks[0].fileName).toBe('index.d.ts')
@@ -197,7 +197,7 @@ describe('dts input', () => {
 
   test('full extension in chunk name', async () => {
     const { chunks } = await rolldownBuild(
-      { 'index.d.mts': fixture('dts-input.d.ts') },
+      { 'index.d.mts': fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
     )
     expect(chunks[0].fileName).toBe('index.d.mts')
@@ -205,7 +205,7 @@ describe('dts input', () => {
 
   test('custom entryFileNames with .d', async () => {
     const { chunks } = await rolldownBuild(
-      { index: fixture('dts-input.d.ts') },
+      { index: fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
       {},
       {
@@ -217,7 +217,7 @@ describe('dts input', () => {
 
   test('custom entryFileNames without .d', async () => {
     const { chunks } = await rolldownBuild(
-      [fixture('dts-input.d.ts')],
+      [fixture('dts-input/dts-input.d.ts')],
       [dts({ dtsOnly: true })],
       {},
       { entryFileNames: '[name].mts' },
@@ -227,7 +227,7 @@ describe('dts input', () => {
 
   test('custom entryFileNames function', async () => {
     const { chunks } = await rolldownBuild(
-      { index: fixture('dts-input.d.ts') },
+      { index: fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
       {},
       {
@@ -239,7 +239,7 @@ describe('dts input', () => {
 
   test('invalid entryFileNames gets overridden with stripped .d', async () => {
     const { chunks } = await rolldownBuild(
-      { 'index.d': fixture('dts-input.d.ts') },
+      { 'index.d': fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
       {},
       { entryFileNames: '[name].invalid' },
@@ -249,7 +249,7 @@ describe('dts input', () => {
 
   test('invalid entryFileNames gets overridden and preserves subextension', async () => {
     const { chunks } = await rolldownBuild(
-      { 'index.asdf': fixture('dts-input.d.ts') },
+      { 'index.asdf': fixture('dts-input/dts-input.d.ts') },
       [dts({ dtsOnly: true })],
       {},
       { entryFileNames: '[name].invalid' },
@@ -260,8 +260,8 @@ describe('dts input', () => {
   test('default chunk name', async () => {
     const { snapshot, chunks } = await rolldownBuild(
       [
-        fixture('dts-multi-input/input1.d.ts'),
-        fixture('dts-multi-input/input2.d.ts'),
+        fixture('dts-input/multi-input/input1.d.ts'),
+        fixture('dts-input/multi-input/input2.d.ts'),
       ],
       [dts({ dtsOnly: true })],
       {},
@@ -285,8 +285,8 @@ describe('dts input', () => {
   test('custom chunk name', async () => {
     const { snapshot, chunks } = await rolldownBuild(
       [
-        fixture('dts-multi-input/input1.d.ts'),
-        fixture('dts-multi-input/input2.d.ts'),
+        fixture('dts-input/multi-input/input1.d.ts'),
+        fixture('dts-input/multi-input/input2.d.ts'),
       ],
       [dts({ dtsOnly: true })],
       {},

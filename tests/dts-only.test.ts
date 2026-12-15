@@ -8,7 +8,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 test('dtsOnly accepts source and declaration entries together', async () => {
   const { chunks } = await rolldownBuild(
-    [fixture('basic.ts'), fixture('dts-input.d.ts')],
+    [fixture('common/basic.ts'), fixture('dts-input/dts-input.d.ts')],
     [dts({ dtsOnly: true })],
   )
   expect(chunks.map((chunk) => chunk.fileName).toSorted()).toEqual([
@@ -31,7 +31,7 @@ test.each<[string, RegExp, RegExp]>([
   'dtsOnly with entryFileNames %s does not duplicate `.d`',
   async (entryFileNames, sourceFile, declarationFile) => {
     const { chunks } = await rolldownBuild(
-      [fixture('basic.ts'), fixture('dts-input.d.ts')],
+      [fixture('common/basic.ts'), fixture('dts-input/dts-input.d.ts')],
       [dts({ dtsOnly: true })],
       {},
       { entryFileNames },
@@ -45,7 +45,7 @@ test.each<[string, RegExp, RegExp]>([
 
 test('dtsOnly keeps code added by later transforms out of declarations', async () => {
   const { snapshot } = await rolldownBuild(
-    fixture('basic.ts'),
+    fixture('common/basic.ts'),
     [
       {
         name: 'inject-import',
@@ -66,7 +66,7 @@ test.each([undefined, true, {}])(
   'dtsOnly drops unused external imports (treeshake: %o)',
   async (treeshake) => {
     const { snapshot } = await rolldownBuild(
-      fixture('dts-only-unused-external/index.d.ts'),
+      fixture('dts-only/unused-external/index.d.ts'),
       [dts({ dtsOnly: true })],
       { platform: 'node', treeshake },
     )
