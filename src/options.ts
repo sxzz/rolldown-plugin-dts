@@ -147,9 +147,9 @@ export interface Options extends DeprecatedOptions {
   sideEffects?: boolean
 
   /**
-   * Logger used for plugin messages.
-   *
-   * @default console
+   * Logger used for plugin messages. Without one, messages of the build are
+   * reported as Rolldown logs, and messages of resolving options are printed to
+   * the console.
    */
   logger?: Logger
 
@@ -364,6 +364,7 @@ export type OptionsResolved = Overwrite<
     tsrs: TsrsOptions
     languageContext: LanguageContext
     tsc: Overwrite<Required<TscOptions>, { vue: false | VueLanguageOptions }>
+    logger?: Logger
   }
 >
 
@@ -381,7 +382,7 @@ export function resolveOptions({
   resolver = 'oxc',
   cjsDefault = false,
   sideEffects = false,
-  logger = console,
+  logger,
   customLanguages,
   typecheck = false,
   tsc,
@@ -393,10 +394,15 @@ export function resolveOptions({
   tsrs,
   ...deprecated
 }: Options): OptionsResolved {
+  // No plugin context exists yet to report Rolldown logs
+  const optionsLogger = logger ?? console
+
   for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
     const value = deprecated[key]
     if (value === undefined) continue
-    logger.warn(`The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`)
+    optionsLogger.warn(
+      `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
+    )
     if (value) dtsOnly = true
   }
 
@@ -424,7 +430,7 @@ export function resolveOptions({
         `The deprecated \`${key}\` option conflicts with \`tsc.${key}\`. Remove the top-level \`${key}\` option.`,
       )
     }
-    logger.warn(
+    optionsLogger.warn(
       `The top-level \`${key}\` option is deprecated. Use \`tsc.${key}\` instead.`,
     )
 
@@ -529,7 +535,7 @@ export function resolveOptions({
     for (const [name, options] of Object.entries({ oxc, tsgo, tsrs })) {
       if (name === generator || !options || !Object.keys(options).length)
         continue
-      logger.warn(
+      optionsLogger.warn(
         `The \`${name}\` options are ignored because the inferred generator is \`${generator}\`. Set \`generator: '${name}'\` to apply them, or \`generator: '${generator}'\` to silence this warning.`,
       )
     }
@@ -590,21 +596,21 @@ export function resolveOptions({
       )
     }
     if (legacyTsgo) {
-      logger.warn(
+      optionsLogger.warn(
         'The `tsgo` generator on TypeScript 7.0 is deprecated and will be removed in the next minor. Upgrade to TypeScript 7.1 or later.',
       )
     } else if (!warnedNative.has(compiler)) {
       warnedNative.add(compiler)
-      logger.warn(
+      optionsLogger.warn(
         compiler === 'tsrs'
           ? 'tsrs support is highly experimental and may change or break without notice. Some options will be unavailable.'
           : 'TypeScript Go is experimental. Some options will be unavailable.',
       )
     }
     if (legacyTsgo) {
-      tsgo.path ??= resolveTsgoPath(logger)
+      tsgo.path ??= resolveTsgoPath(optionsLogger)
     } else {
-      loadTsgoApi(native.moduleUrl, logger, compiler)
+      loadTsgoApi(native.moduleUrl, optionsLogger, compiler)
 
       const contentMappers: { extensions: string[] }[] | undefined = (
         resolvedTsconfig as any
@@ -631,7 +637,7 @@ export function resolveOptions({
       }
 
       if (sourcemap && !resolvedTsconfig?.compilerOptions?.declarationMap) {
-        logger.warn(
+        optionsLogger.warn(
           `The \`${compiler}\` generator requires \`compilerOptions.declarationMap: true\` in your tsconfig file for source mappings. The plugin's \`sourcemap\` option does not override the tsconfig.`,
         )
       }

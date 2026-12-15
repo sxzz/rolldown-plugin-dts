@@ -93,7 +93,11 @@ export function createFakeJsPlugin({
   sourcemap,
   cjsDefault,
   sideEffects,
-}: Pick<OptionsResolved, 'sourcemap' | 'cjsDefault' | 'sideEffects'>): Plugin {
+  logger,
+}: Pick<
+  OptionsResolved,
+  'sourcemap' | 'cjsDefault' | 'sideEffects' | 'logger'
+>): Plugin {
   let declarationIdx = 0
   const declarationMap = new Map<number /* declaration id */, DeclarationInfo>()
   const commentsMap = new Map<string /* filename */, t.Comment[]>()
@@ -233,7 +237,8 @@ export function createFakeJsPlugin({
 
     if (!warnedCjsDtsInputs.has(id) && program.body.some(isCjsDtsInputSyntax)) {
       warnedCjsDtsInputs.add(id)
-      this.warn(
+      const reporter = logger ?? this
+      reporter.warn(
         `${id} uses CommonJS dts syntax. ${
           RE_NODE_MODULES.test(id)
             ? `CommonJS dts modules cannot be bundled by rolldown-plugin-dts. Please mark this module as external in your Rolldown config.`
@@ -284,7 +289,7 @@ export function createFakeJsPlugin({
 
       const augmentation =
         sideEffect && stmt.type === 'TSModuleDeclaration'
-          ? await resolveAugmentation(this, stmt, id)
+          ? await resolveAugmentation(this, stmt, id, logger)
           : undefined
 
       const isDefaultExport = stmt.type === 'ExportDefaultDeclaration'
@@ -661,6 +666,7 @@ export function createFakeJsPlugin({
             moduleExportsMap,
             localDeclarationsMap,
             minifyInternalExports: outputOptions.minifyInternalExports,
+            logger,
           },
         )
       }
