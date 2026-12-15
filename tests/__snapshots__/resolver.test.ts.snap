@@ -1,0 +1,34 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`css.ts files 1`] = `
+"// index.d.ts
+export declare const myClass: string;"
+`;
+
+exports[`real css imports are externalized 1`] = `
+"// index.d.ts
+export declare const foo: number;"
+`;
+
+exports[`resolve dts 1`] = `
+"// index.d.ts
+type Foo = string;
+export type { Foo };
+// index.js
+"
+`;
+
+exports[`resolve paths > resolver: oxc 1`] = `
+"// index.d.ts
+export declare const foo = 42;"
+`;
+
+exports[`resolve paths > resolver: tsc 1`] = `
+"// index.d.ts
+export declare const foo = 42;"
+`;
+
+exports[`scss imports are externalized 1`] = `
+"// index.d.ts
+export declare const foo: number;"
+`;

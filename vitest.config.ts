@@ -5,9 +5,8 @@ export default defineConfig({
     'import.meta.TEST': 'true',
   },
   test: {
+    setupFiles: './tests/setup.ts',
     testTimeout: 10_000,
-    // Logs from passing tests are noise; failing tests still print theirs.
-    silent: 'passed-only',
   },
   server: {
     watch: {

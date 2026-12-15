@@ -26,6 +26,7 @@ export async function resolveAugmentation(
   context: TransformPluginContext,
   decl: t.TSModuleDeclaration,
   importer: string,
+  warn: (message: string) => void,
 ): Promise<ModuleAugmentation | undefined> {
   if (decl.kind !== 'module' || decl.id.type !== 'Literal') return
 
@@ -35,11 +36,10 @@ export async function resolveAugmentation(
     return { specifier, raw: decl.id.raw, target: resolved.id, importer }
   }
 
-  if (isFilePath(specifier)) {
-    context.warn(
-      `\`declare module ${JSON.stringify(specifier)}\` in ${importer} cannot be resolved and is kept as-is.`,
-    )
-  }
+  if (!isFilePath(specifier)) return
+  warn(
+    `\`declare module ${JSON.stringify(specifier)}\` in ${importer} cannot be resolved and is kept as-is.`,
+  )
 }
 
 export interface AugmentationRenderInfo {
@@ -47,6 +47,7 @@ export interface AugmentationRenderInfo {
   moduleExportsMap: Map<string, ModuleExports>
   localDeclarationsMap: Map<string, Map<string, LocalDeclaration>>
   minifyInternalExports?: boolean
+  warn: (message: string) => void
 }
 
 /**
@@ -84,7 +85,7 @@ function getChunkSpecifier(
   if (!targetChunk) {
     // A package name keeps augmenting the installed package, as before.
     if (filePath) {
-      context.warn(
+      info.warn(
         `${statement} is kept as-is: ${target} is not bundled into any chunk.`,
       )
     }
@@ -135,7 +136,7 @@ function getChunkSpecifier(
       ? targetChunk
       : undefined)
   if (!found) {
-    context.warn(
+    info.warn(
       `${statement} is kept as-is: no chunk exports ${names
         .map((name) => `\`${name}\``)
         .join(', ')} of ${target} under the same name.`,

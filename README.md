@@ -111,7 +111,7 @@ dts({
 | `cjsDefault`      | Convert a single default export to `export =`.                                                                       | `false`                 |
 | `sideEffects`     | Mark declaration modules as having side effects.                                                                     | `false`                 |
 | `typecheck`       | Fail the build on type errors, including declaration emit errors. Not supported by `oxc`.                            | `false`                 |
-| `logger`          | Logger implementing `info`, `warn`, and `error`.                                                                     | `console`               |
+| `logger`          | Logger with `info`, `warn`, and `error`. If unset, build messages are Rolldown logs; option messages use `console`.  | Unset                   |
 
 `tsc.*`, `oxc.*`, `tsgo.*`, and `tsrs.*` apply only to their respective
 generators.
