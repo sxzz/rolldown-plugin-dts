@@ -21,6 +21,7 @@ export async function collectModuleExports(
   context: TransformPluginContext,
   nodes: t.ProgramStatement[],
   id: string,
+  implicitExports = false,
 ): Promise<ModuleExports> {
   const info: ModuleExports = {
     typeOnlyLocals: new Set(),
@@ -45,10 +46,45 @@ export async function collectModuleExports(
     ),
   )
   for (const [i, node] of nodes.entries()) {
-    collectExportInfo(node, sources[i], info)
+    collectExportInfo(node, sources[i], info, implicitExports)
   }
 
   return info
+}
+
+/**
+ * In TypeScript, a declaration file that is a module (has at least one
+ * top-level `import` or `export`) implicitly exports all top-level
+ * declarations unless it contains an explicit export declaration (`export {}`,
+ * `export { ... }`, `export * ...`) or export assignment (`export = ...`,
+ * `export default <expr>`).
+ */
+export function hasImplicitExports(nodes: t.ProgramStatement[]): boolean {
+  let isModule = false
+
+  for (const node of nodes) {
+    switch (node.type) {
+      case 'ExportNamedDeclaration':
+        if (!node.declaration) return false
+        isModule = true
+        break
+      case 'ExportAllDeclaration':
+      case 'TSExportAssignment':
+        return false
+      case 'ExportDefaultDeclaration':
+        if (!isInlinableDefaultDeclaration(node.declaration)) return false
+        isModule = true
+        break
+      case 'ImportDeclaration':
+        isModule = true
+        break
+      case 'TSImportEqualsDeclaration':
+        isModule ||= node.moduleReference.type === 'TSExternalModuleReference'
+        break
+    }
+  }
+
+  return isModule
 }
 
 function collectTypeOnlyLocals(
@@ -97,6 +133,7 @@ function collectExportInfo(
   node: t.ProgramStatement,
   source: string | undefined,
   info: ModuleExports,
+  implicitExports: boolean,
 ): void {
   if (node.type === 'ExportNamedDeclaration') {
     if (node.declaration) {
@@ -125,18 +162,30 @@ function collectExportInfo(
     return
   }
 
-  if (node.type !== 'ExportAllDeclaration') return
+  if (node.type === 'ExportAllDeclaration') {
+    if (node.exported) {
+      info.exports.set(nameOf(node.exported), node.exportKind === 'type')
+      return
+    }
 
-  if (node.exported) {
-    info.exports.set(nameOf(node.exported), node.exportKind === 'type')
+    info.exportAlls.push({
+      source,
+      rawSource: node.source.value,
+      typeOnly: node.exportKind === 'type',
+    })
     return
   }
 
-  info.exportAlls.push({
-    source,
-    rawSource: node.source.value,
-    typeOnly: node.exportKind === 'type',
-  })
+  if (
+    implicitExports &&
+    (node.type === 'TSDeclareFunction' || is.Declaration(node)) &&
+    (node.type !== 'TSModuleDeclaration' || node.kind === 'namespace') &&
+    node.type !== 'TSImportEqualsDeclaration'
+  ) {
+    for (const name of collectDeclarationNames(node)) {
+      info.exports.set(name, false)
+    }
+  }
 }
 
 async function resolveExportSource(
