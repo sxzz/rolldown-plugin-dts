@@ -98,6 +98,7 @@ export function createFakeJsPlugin({
   // with one chunk per module (e.g. `preserveModules`).
   let resolvedModuleExports: ResolvedModuleExports | undefined
   const warnedCjsDtsInputs = new Set<string>()
+  const namespaceImportQueries = new WeakSet<t.TSTypeQuery>()
 
   return {
     name: 'rolldown-plugin-dts:fake-js',
@@ -214,6 +215,32 @@ export function createFakeJsPlugin({
     }
 
     const { program } = file
+    let namespaceDepth = 0
+    walk(program, {
+      enter(node) {
+        if (
+          node.type === 'TSModuleDeclaration' &&
+          node.kind !== 'global' &&
+          !is.StringLiteral(node.id)
+        ) {
+          namespaceDepth++
+        } else if (
+          namespaceDepth &&
+          node.type === 'TSTypeQuery' &&
+          node.exprName.type === 'TSImportType'
+        ) {
+          namespaceImportQueries.add(node)
+        }
+      },
+      leave(node) {
+        if (
+          node.type === 'TSModuleDeclaration' &&
+          node.kind !== 'global' &&
+          !is.StringLiteral(node.id)
+        )
+          namespaceDepth--
+      },
+    })
     moduleExportsMap.set(id, await collectModuleExports(this, program.body, id))
     resolvedModuleExports = undefined
     const identifierMap: Record<string, number> = Object.create(null)
@@ -675,6 +702,7 @@ export function createFakeJsPlugin({
     }
 
     program.body = body
+    preserveNamespaceImportQueries(program, namespaceImportQueries)
 
     // With `treeshake: false`, Rolldown includes its whole runtime. Inlined
     // into this chunk, its code is dropped above, but its `createRequire`
@@ -879,4 +907,78 @@ function isDocComment(comment: t.Comment): boolean {
     comment.type === 'Block' &&
     comment.value.startsWith('*')
   )
+}
+
+/** Preserve module bindings when an inlined import query would capture a namespace member. */
+function preserveNamespaceImportQueries(
+  program: t.Program,
+  queries: WeakSet<t.TSTypeQuery>,
+): void {
+  const members = new Set<string>()
+  for (const statement of program.body) {
+    const declaration =
+      statement.type === 'ExportNamedDeclaration'
+        ? statement.declaration
+        : statement
+    if (declaration) {
+      for (const name of collectNamespaceMembers(declaration)) members.add(name)
+    }
+  }
+  const usedNames = new Set<string>()
+  walk(program, {
+    Identifier(node) {
+      usedNames.add(node.name)
+    },
+  })
+  const aliases: t.VariableDeclaration[] = []
+  let index = 0
+  walk(program, {
+    TSTypeQuery(node) {
+      if (!queries.has(node) || node.exprName.type === 'TSImportType') return
+      // Import types with arguments are restored as type references.
+      // Alias only the value name, keeping type arguments in their original scope.
+      const expression = node.exprName as t.TSTypeName | t.TSTypeReference
+      const target =
+        expression.type === 'TSTypeReference' ? expression.typeName : expression
+      const root = getIdFromTSEntityName(target)
+      if (root.type !== 'Identifier' || !members.has(root.name)) return
+      let name: string
+      do {
+        name = `__namespaceTypeof${index++}`
+      } while (usedNames.has(name))
+      usedNames.add(name)
+      aliases.push(
+        b.VariableDeclaration({
+          kind: 'const',
+          declare: true,
+          declarations: [
+            b.VariableDeclarator({
+              id: b.Identifier({
+                name,
+                typeAnnotation: b.TSTypeAnnotation({
+                  typeAnnotation: b.TSTypeQuery({
+                    exprName: { ...target, comments: [] },
+                  }),
+                }),
+              }),
+            }),
+          ],
+        }),
+      )
+      // Keep the original node identity: dependency restoration updates it again
+      // when the same declaration is rendered for another output or watch build.
+      overwriteNode(
+        target,
+        inheritNodeComments(
+          target,
+          b.Identifier({
+            name,
+            start: target.start,
+            end: target.end,
+          }),
+        ),
+      )
+    },
+  })
+  program.body.unshift(...aliases)
 }
