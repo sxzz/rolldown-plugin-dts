@@ -5,7 +5,6 @@ import { isFilePath } from '../utils/path.ts'
 import { resolveExportOrigin, type ExportOrigin } from './exports.ts'
 import { isRuntimeBindingVariableDeclaration } from './runtime-binding.ts'
 import { collectPatternIdentifiers, getIdFromTSEntityName } from './utils.ts'
-import type { Logger } from '../options.ts'
 import type {
   LocalDeclaration,
   ModuleAugmentation,
@@ -27,7 +26,7 @@ export async function resolveAugmentation(
   context: TransformPluginContext,
   decl: t.TSModuleDeclaration,
   importer: string,
-  logger: Logger | undefined,
+  warn: (message: string) => void,
 ): Promise<ModuleAugmentation | undefined> {
   if (decl.kind !== 'module' || decl.id.type !== 'Literal') return
 
@@ -38,8 +37,7 @@ export async function resolveAugmentation(
   }
 
   if (!isFilePath(specifier)) return
-  const reporter = logger ?? context
-  reporter.warn(
+  warn(
     `\`declare module ${JSON.stringify(specifier)}\` in ${importer} cannot be resolved and is kept as-is.`,
   )
 }
@@ -49,7 +47,7 @@ export interface AugmentationRenderInfo {
   moduleExportsMap: Map<string, ModuleExports>
   localDeclarationsMap: Map<string, Map<string, LocalDeclaration>>
   minifyInternalExports?: boolean
-  logger?: Logger
+  warn: (message: string) => void
 }
 
 /**
@@ -87,8 +85,7 @@ function getChunkSpecifier(
   if (!targetChunk) {
     // A package name keeps augmenting the installed package, as before.
     if (filePath) {
-      const reporter = info.logger ?? context
-      reporter.warn(
+      info.warn(
         `${statement} is kept as-is: ${target} is not bundled into any chunk.`,
       )
     }
@@ -139,8 +136,7 @@ function getChunkSpecifier(
       ? targetChunk
       : undefined)
   if (!found) {
-    const reporter = info.logger ?? context
-    reporter.warn(
+    info.warn(
       `${statement} is kept as-is: no chunk exports ${names
         .map((name) => `\`${name}\``)
         .join(', ')} of ${target} under the same name.`,

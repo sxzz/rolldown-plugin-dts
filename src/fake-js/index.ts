@@ -113,6 +113,12 @@ export function createFakeJsPlugin({
   let resolvedModuleExports: ResolvedModuleExports | undefined
   const warnedCjsDtsInputs = new Set<string>()
 
+  /** Warns through the `logger` option if provided, or as a Rolldown log */
+  function warn(context: PluginContext, message: string): void {
+    if (logger) logger.warn(message)
+    else context.warn(message)
+  }
+
   return {
     name: 'rolldown-plugin-dts:fake-js',
 
@@ -237,8 +243,8 @@ export function createFakeJsPlugin({
 
     if (!warnedCjsDtsInputs.has(id) && program.body.some(isCjsDtsInputSyntax)) {
       warnedCjsDtsInputs.add(id)
-      const reporter = logger ?? this
-      reporter.warn(
+      warn(
+        this,
         `${id} uses CommonJS dts syntax. ${
           RE_NODE_MODULES.test(id)
             ? `CommonJS dts modules cannot be bundled by rolldown-plugin-dts. Please mark this module as external in your Rolldown config.`
@@ -289,7 +295,9 @@ export function createFakeJsPlugin({
 
       const augmentation =
         sideEffect && stmt.type === 'TSModuleDeclaration'
-          ? await resolveAugmentation(this, stmt, id, logger)
+          ? await resolveAugmentation(this, stmt, id, (message) =>
+              warn(this, message),
+            )
           : undefined
 
       const isDefaultExport = stmt.type === 'ExportDefaultDeclaration'
@@ -666,7 +674,7 @@ export function createFakeJsPlugin({
             moduleExportsMap,
             localDeclarationsMap,
             minifyInternalExports: outputOptions.minifyInternalExports,
-            logger,
+            warn: (message) => warn(this, message),
           },
         )
       }
