@@ -79,6 +79,29 @@ describe.each([
     expect(snapshot).toContain('name: string')
   })
 
+  test('resolves the mapper package from a symlinked tsconfig', async () => {
+    // TypeScript resolves the mapper from where the config is linked, as it
+    // does for `include`.
+    await mkdir(path.join(root, 'shared'))
+    await writeFile(
+      path.join(root, 'shared/tsconfig.json'),
+      JSON.stringify({
+        contentMappers: [{ package: './mapper' }],
+        include: ['index.ts', '*.component'],
+      }),
+    )
+    await symlink(
+      path.join(root, 'shared/tsconfig.json'),
+      path.join(root, 'linked.json'),
+      'file',
+    )
+    const { snapshot } = await buildDts(path.join(root, 'Example.component'), {
+      ...options(),
+      tsconfig: path.join(root, 'linked.json'),
+    })
+    expect(snapshot).toContain('name: string')
+  })
+
   test('reports a mapper without extensions', async () => {
     await writeFile(
       path.join(root, 'base.json'),
