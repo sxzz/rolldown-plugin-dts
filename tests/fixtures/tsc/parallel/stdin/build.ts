@@ -7,7 +7,10 @@ import { dts } from '../../../../../src/index.ts'
 readline.createInterface({ input: process.stdin })
 
 const bundle = await rolldown({
-  input: path.resolve(import.meta.dirname, '../../../fake-js/declarations/basic.ts'),
+  input: path.resolve(
+    import.meta.dirname,
+    '../../../fake-js/declarations/basic.ts',
+  ),
   plugins: [dts({ generator: 'tsc', tsc: { parallel: true } })],
 })
 await bundle.generate()
