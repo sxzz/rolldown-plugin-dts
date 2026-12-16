@@ -58,7 +58,7 @@
     "dev": "tsdown --watch",
     "test": "vitest",
     "typecheck": "tsrs --fast",
-    "format": "prettier --cache --write .",
+    "format": "oxfmt",
     "release": "bumpp",
     "prepack": "pnpm run build"
   },
@@ -96,7 +96,6 @@
     "@astrojs/ts-plugin": "catalog:",
     "@jridgewell/source-map": "catalog:",
     "@sxzz/eslint-config": "catalog:",
-    "@sxzz/prettier-config": "catalog:",
     "@sxzz/test-utils": "catalog:",
     "@ts-macro/language-plugin": "catalog:",
     "@ts-macro/tsc": "catalog:",
@@ -106,7 +105,7 @@
     "arktype": "catalog:",
     "bumpp": "catalog:",
     "eslint": "catalog:",
-    "prettier": "catalog:",
+    "oxfmt": "catalog:",
     "rolldown": "catalog:",
     "ts-macro": "catalog:",
     "tsdown": "catalog:",
@@ -118,6 +117,5 @@
     "vue": "catalog:",
     "vue-tsc": "catalog:",
     "zod": "catalog:"
-  },
-  "prettier": "@sxzz/prettier-config"
+  }
 }

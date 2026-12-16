@@ -21,7 +21,6 @@ export function createDtsOnlyPlugin({
             return {
               ...options,
               treeshake:
-                // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
                 options.treeshake === false
                   ? false
                   : {

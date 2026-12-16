@@ -105,7 +105,6 @@ export class TsgoGenerator implements Generator {
 
     if (this.options.typecheck) this.assertNoCheckDisabled()
 
-    // eslint-disable-next-line unicorn/prefer-early-return
     if (this.options.languageContext.contentMapperExtensions.length) {
       // Mapper setup and transform errors can otherwise produce empty declarations.
       const project = this.snapshot.getConfiguredProject(tsconfig)

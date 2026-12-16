@@ -1,1 +1,1 @@
-export { default } from "untyped-dep"
+export { default } from 'untyped-dep'
