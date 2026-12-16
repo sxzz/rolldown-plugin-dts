@@ -68,7 +68,6 @@ export function patchImportExport(
     return node
   }
 
-  // eslint-disable-next-line unicorn/prefer-early-return
   if (
     cjsDefault &&
     exportPlan.allowExportAssignment &&
@@ -258,7 +257,9 @@ export function rewriteImportExport(
   set: (node: t.ProgramStatement) => void,
   appendStmts: t.ProgramStatement[],
 ): node is
-  t.ImportDeclaration | t.ExportAllDeclaration | t.TSImportEqualsDeclaration {
+  | t.ImportDeclaration
+  | t.ExportAllDeclaration
+  | t.TSImportEqualsDeclaration {
   if (
     node.type === 'ImportDeclaration' ||
     (node.type === 'ExportNamedDeclaration' && !node.declaration)

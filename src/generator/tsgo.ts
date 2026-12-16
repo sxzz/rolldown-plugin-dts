@@ -110,8 +110,8 @@ export class TsgoGenerator implements Generator {
     // could not be resolved adds none to the language context.
     const project = this.snapshot.getConfiguredProject(tsconfig)
     const raw = project?.parsedCommandLine.raw as
-      { contentMappers?: unknown[] } | undefined
-    // eslint-disable-next-line unicorn/prefer-early-return
+      | { contentMappers?: unknown[] }
+      | undefined
     if (project && raw?.contentMappers?.length) {
       const diagnostics = (
         await Promise.all([
