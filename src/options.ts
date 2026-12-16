@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util'
 import {
   getTsconfig,
   readTsconfig,
+  type TsconfigCache,
   type TsconfigJson,
   type TsconfigJsonResolved,
 } from 'get-tsconfig'
@@ -444,14 +445,16 @@ export function resolveOptions({
     }
   }
 
+  // Shared by every read of the tsconfig and its extends chain
+  const tsconfigCache: TsconfigCache = new Map()
   let resolvedTsconfig: TsconfigJsonResolved | undefined
   if (tsconfig === true || tsconfig == null) {
-    const { config, path } = getTsconfig(cwd) || {}
+    const { config, path } = getTsconfig(cwd, { cache: tsconfigCache }) || {}
     tsconfig = path
     resolvedTsconfig = config
   } else if (typeof tsconfig === 'string') {
     tsconfig = path.resolve(cwd || process.cwd(), tsconfig)
-    resolvedTsconfig = readTsconfig(tsconfig).config
+    resolvedTsconfig = readTsconfig(tsconfig, { cache: tsconfigCache }).config
   } else {
     tsconfig = undefined
   }
@@ -633,6 +636,7 @@ export function resolveOptions({
         languageContext.contentMapperExtensions = getContentMapperExtensions(
           tsconfig,
           contentMappers,
+          tsconfigCache,
         )
         languageContext.patterns.push(
           ...languageContext.contentMapperExtensions.map(

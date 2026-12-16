@@ -1,6 +1,6 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { getExtendsChain } from 'get-tsconfig'
+import { getExtendsChain, type TsconfigCache } from 'get-tsconfig'
 import { isFilePath } from './utils/path.ts'
 
 export interface ContentMapperConfig {
@@ -13,17 +13,21 @@ export interface ContentMapperConfig {
  * A mapper without `extensions` falls back to
  * `typescript.contentMapper.extensions` in its package manifest, as TypeScript
  * does.
+ *
+ * `cache` is the one `tsconfig` was read with, so its extends chain is not read
+ * again.
  */
 export function getContentMapperExtensions(
   tsconfig: string,
   mappers: ContentMapperConfig[],
+  cache: TsconfigCache,
 ): string[] {
   let configFile: string | undefined
   return [
     ...new Set(
       mappers.flatMap((mapper) => {
         if (mapper.extensions) return mapper.extensions
-        configFile ??= findContentMappersConfig(tsconfig)
+        configFile ??= findContentMappersConfig(tsconfig, cache)
         return readManifestExtensions(mapper.package, configFile)
       }),
     ),
@@ -32,9 +36,13 @@ export function getContentMapperExtensions(
 
 // TypeScript resolves mapper packages from the config that declares
 // `contentMappers`: the tsconfig itself, or else the last config it extends
-// that declares them.
-function findContentMappersConfig(tsconfig: string): string {
-  const chain = getExtendsChain(tsconfig)
+// that declares them. A symlinked config is not resolved to its target: like
+// `include`, mappers are found from where it is linked.
+function findContentMappersConfig(
+  tsconfig: string,
+  cache: TsconfigCache,
+): string {
+  const chain = getExtendsChain(tsconfig, { cache })
   const configs = new Map(chain.map(({ path, config }) => [path, config]))
   const find = (file: string): string | undefined => {
     const config = configs.get(file)
@@ -45,7 +53,7 @@ function findContentMappersConfig(tsconfig: string): string {
       if (found) return found
     }
   }
-  return realpathSync(find(chain[0].path) ?? tsconfig)
+  return find(chain[0].path) ?? tsconfig
 }
 
 function readManifestExtensions(name: string, configFile: string): string[] {
@@ -56,7 +64,7 @@ function readManifestExtensions(name: string, configFile: string): string[] {
       readFileSync(path.join(packageDir, 'package.json'), 'utf8'),
     )
     const extensions = manifest.typescript?.contentMapper?.extensions
-    return Array.isArray(extensions) ? extensions : []
+    return extensions ?? []
   } catch {
     return []
   }
