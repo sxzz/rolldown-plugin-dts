@@ -102,6 +102,24 @@ describe.each([
     expect(snapshot).toContain('name: string')
   })
 
+  test('reports a file outside the include of its mapper', async () => {
+    await writeFile(
+      path.join(root, 'base.json'),
+      JSON.stringify({
+        contentMappers: [
+          {
+            package: 'test-content-mapper',
+            extensions: ['.component'],
+            include: ['widgets/**/*'],
+          },
+        ],
+      }),
+    )
+    await expect(
+      buildDts(path.join(root, 'Example.component'), options()),
+    ).rejects.toThrow('the `include` of a content mapper')
+  })
+
   test('reports a mapper without extensions', async () => {
     await writeFile(
       path.join(root, 'base.json'),

@@ -348,8 +348,14 @@ export class TsgoGenerator implements Generator {
               })
             })
     if (!project) {
+      // TypeScript leaves a file out when its extension belongs to a content
+      // mapper whose `include` does not match it (TS18140), which is only
+      // reported by type checking.
+      const hint = this.options.languageContext.isContentMappedFile(fileName)
+        ? 'Please check that it matches your tsconfig and the `include` of a content mapper.'
+        : 'Please check your tsconfig and custom language filename mapping.'
       return {
-        error: `No ${this.displayName} project found for ${fileName}. Please check your tsconfig and custom language filename mapping.`,
+        error: `No ${this.displayName} project found for ${fileName}. ${hint}`,
       }
     }
 
