@@ -13,4 +13,6 @@ jobs:
   trigger:
     runs-on: ubuntu-slim
     steps:
-      - run: echo "PR #${{ github.event.pull_request.number }}"
+      - run: echo "Checking the template of PR $PR_NUMBER"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
