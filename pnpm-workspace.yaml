@@ -3,8 +3,6 @@ minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 10080 # 7 days
 trustPolicyExcludePrune: true
-trustPolicyExclude:
-  - tsrs
 shellEmulator: true
 
 overrides:
@@ -15,7 +13,7 @@ overrides:
 catalog:
   '@astrojs/ts-plugin': ^1.11.1
   '@jridgewell/source-map': ^0.3.11
-  '@sxzz/eslint-config': ^9.0.0
+  '@sxzz/eslint-config': ^9.1.0
   '@sxzz/test-utils': ^0.5.20
   '@ts-macro/language-plugin': ^0.3.7
   '@ts-macro/tsc': ^0.3.7

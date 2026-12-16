@@ -1,7 +1,5 @@
-import { oxfmtConfig } from '@sxzz/eslint-config/oxfmt'
-import { defineConfig } from 'oxfmt'
+import { sxzz } from '@sxzz/eslint-config/oxfmt'
 
-export default defineConfig({
-  ...oxfmtConfig,
-  ignorePatterns: [...oxfmtConfig.ignorePatterns, 'tests/rollup-plugin-dts'],
+export default sxzz({
+  ignorePatterns: ['tests/rollup-plugin-dts'],
 })

@@ -190,8 +190,8 @@ catalogs:
       specifier: ^0.3.11
       version: 0.3.11
     '@sxzz/eslint-config':
-      specifier: ^9.0.0
-      version: 9.0.0
+      specifier: ^9.1.0
+      version: 9.1.0
     '@sxzz/test-utils':
       specifier: ^0.5.20
       version: 0.5.20
@@ -287,7 +287,7 @@ importers:
         version: 0.3.11
       '@sxzz/eslint-config':
         specifier: 'catalog:'
-        version: 9.0.0(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/typescript-estree@8.76.0(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(oxfmt@0.83.0)(tsrs@7.1.0-rc.5)(typescript@6.0.3)
+        version: 9.1.0(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/typescript-estree@8.76.0(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(oxfmt@0.83.0)(tsrs@7.1.0-rc.5)(typescript@6.0.3)
       '@sxzz/test-utils':
         specifier: 'catalog:'
         version: 0.5.20(@ts-macro/language-plugin@0.3.7(typescript@6.0.3))(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.2)(rolldown@1.5.0)(typescript@6.0.3)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))
@@ -965,8 +965,8 @@ packages:
     resolution: {integrity: sha512-TeheYy0ILzBEI/CO55CP6zJCSdSWeRtGnHy8U8dWSUH4I68iqTsy7HkMktR4xakThc9jotkPQUXT4ITdbV7cHA==}
     engines: {node: '>=18'}
 
-  '@sxzz/eslint-config@9.0.0':
-    resolution: {integrity: sha512-cORZnegTjTvi8MwbQ/mYhM6fAHJQxK44ZW+1Y75YWtEjf88oXbFsmzgNfIa53afFY7f9+MTJHnNOpDlY8D1zVA==}
+  '@sxzz/eslint-config@9.1.0':
+    resolution: {integrity: sha512-2A2MnKd2xYlrcTFl95zh4fAABtNsi747YFsIBu5hi4CoXACLZ3BTtDJnsNw/HGao1PBzP79aLdgkgsMsWxzK3g==}
     engines: {node: ^22.23.0 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@unocss/eslint-plugin': '>=66.13.0'
@@ -3394,7 +3394,7 @@ snapshots:
 
   '@sindresorhus/base62@1.0.0': {}
 
-  '@sxzz/eslint-config@9.0.0(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/typescript-estree@8.76.0(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(oxfmt@0.83.0)(tsrs@7.1.0-rc.5)(typescript@6.0.3)':
+  '@sxzz/eslint-config@9.1.0(@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/parser@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/typescript-estree@8.76.0(tsrs@7.1.0-rc.5)(typescript@6.0.3))(@typescript-eslint/utils@8.76.0(eslint@10.17.0(jiti@2.7.0))(tsrs@7.1.0-rc.5)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(oxfmt@0.83.0)(tsrs@7.1.0-rc.5)(typescript@6.0.3)':
     dependencies:
       '@e18e/eslint-plugin': 0.8.1(eslint@10.17.0(jiti@2.7.0))
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.17.0(jiti@2.7.0))
