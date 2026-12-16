@@ -15,8 +15,7 @@ overrides:
 catalog:
   '@astrojs/ts-plugin': ^1.11.1
   '@jridgewell/source-map': ^0.3.11
-  '@sxzz/eslint-config': ^8.9.2
-  '@sxzz/prettier-config': ^2.4.0
+  '@sxzz/eslint-config': ^9.0.0
   '@sxzz/test-utils': ^0.5.20
   '@ts-macro/language-plugin': ^0.3.7
   '@ts-macro/tsc': ^0.3.7
@@ -27,7 +26,7 @@ catalog:
   arktype: ^3.0.10
   bumpp: ^12.3.0
   eslint: ^10.17.0
-  prettier: ^3.10.3
+  oxfmt: ^0.83.0
   rolldown: ^1.5.0
   ts-macro: ^0.3.7
   tsdown: ^0.23.10
