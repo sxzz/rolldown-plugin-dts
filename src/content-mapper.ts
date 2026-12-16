@@ -64,7 +64,7 @@ function readManifestExtensions(name: string, configFile: string): string[] {
       readFileSync(path.join(packageDir, 'package.json'), 'utf8'),
     )
     const extensions = manifest.typescript?.contentMapper?.extensions
-    return Array.isArray(extensions) ? extensions : []
+    return extensions ?? []
   } catch {
     return []
   }
