@@ -68,7 +68,6 @@ export function patchImportExport(
     return node
   }
 
-  // eslint-disable-next-line unicorn/prefer-early-return
   if (
     cjsDefault &&
     exportPlan.allowExportAssignment &&
