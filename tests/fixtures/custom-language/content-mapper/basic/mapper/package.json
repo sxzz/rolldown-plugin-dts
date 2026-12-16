@@ -7,6 +7,9 @@
       "exec": [
         "node",
         "server.mjs"
+      ],
+      "extensions": [
+        ".component"
       ]
     }
   },

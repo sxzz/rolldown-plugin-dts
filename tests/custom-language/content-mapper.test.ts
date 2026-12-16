@@ -45,6 +45,57 @@ describe.each([
     },
   )
 
+  test.each(['index.ts', 'Example.component'])(
+    'extensions default to the mapper package manifest: %s',
+    async (entry) => {
+      await writeFile(
+        path.join(root, 'base.json'),
+        JSON.stringify({
+          contentMappers: [{ package: 'test-content-mapper' }],
+        }),
+      )
+      const { snapshot } = await buildDts(path.join(root, entry), options())
+      expect(snapshot).toContain('name: string')
+    },
+  )
+
+  test('resolves the mapper package from the config that declares it', async () => {
+    await mkdir(path.join(root, 'shared'))
+    await writeFile(
+      path.join(root, 'shared/base.json'),
+      JSON.stringify({ contentMappers: [{ package: '../mapper' }] }),
+    )
+    await writeFile(
+      path.join(root, 'tsconfig.json'),
+      JSON.stringify({
+        extends: './shared/base.json',
+        include: ['index.ts', '*.component'],
+      }),
+    )
+    const { snapshot } = await buildDts(
+      path.join(root, 'Example.component'),
+      options(),
+    )
+    expect(snapshot).toContain('name: string')
+  })
+
+  test('reports a mapper without extensions', async () => {
+    await writeFile(
+      path.join(root, 'base.json'),
+      JSON.stringify({ contentMappers: [{ package: 'test-content-mapper' }] }),
+    )
+    await writeFile(
+      path.join(root, 'mapper/package.json'),
+      JSON.stringify({
+        name: 'test-content-mapper',
+        typescript: { contentMapper: { exec: ['node', 'server.mjs'] } },
+      }),
+    )
+    await expect(
+      buildDts(path.join(root, 'index.ts'), options()),
+    ).rejects.toThrow("must specify 'extensions'")
+  })
+
   test('reports a missing mapper package', async () => {
     await writeFile(
       path.join(root, 'base.json'),

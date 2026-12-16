@@ -9,6 +9,10 @@ import {
   type TsconfigJsonResolved,
 } from 'get-tsconfig'
 import { createDebug } from 'obug'
+import {
+  getContentMapperExtensions,
+  type ContentMapperConfig,
+} from './content-mapper.ts'
 import { LanguageContext, type CustomLanguage } from './custom-language.ts'
 import { resolveTsgoPath } from './generator/tsgo-cli.ts'
 import {
@@ -612,7 +616,7 @@ export function resolveOptions({
     } else {
       loadTsgoApi(native.moduleUrl, optionsLogger, compiler)
 
-      const contentMappers: { extensions: string[] }[] | undefined = (
+      const contentMappers: ContentMapperConfig[] | undefined = (
         resolvedTsconfig as any
       )?.contentMappers
       if (contentMappers?.length) {
@@ -626,9 +630,10 @@ export function resolveOptions({
             `Content mappers cannot be combined with \`${compiler}.vfs\`.`,
           )
         }
-        languageContext.contentMapperExtensions = [
-          ...new Set(contentMappers.flatMap((mapper) => mapper.extensions)),
-        ]
+        languageContext.contentMapperExtensions = getContentMapperExtensions(
+          tsconfig,
+          contentMappers,
+        )
         languageContext.patterns.push(
           ...languageContext.contentMapperExtensions.map(
             (extension) => new RegExp(`${escapeRegExp(extension)}$`),
