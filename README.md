@@ -19,7 +19,7 @@ Install the compiler required by your generator:
 
 ```bash
 npm i -D typescript@^6          # tsc
-npm i -D typescript@7.1.0-beta  # tsgo API
+npm i -D typescript@~7.1.0      # tsgo API
 npm i -D tsrs                   # tsrs API
 ```
 
@@ -196,8 +196,7 @@ dts({
 
 ### TypeScript Go
 
-Experimental. Requires `typescript@7.1.0-beta` or a compatible version and a
-`tsconfig.json`.
+Experimental. Requires TypeScript 7.1 and a `tsconfig.json`.
 
 | Option                 | Description                                                  | Default                             |
 | ---------------------- | ------------------------------------------------------------ | ----------------------------------- |

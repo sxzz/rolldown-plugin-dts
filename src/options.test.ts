@@ -46,7 +46,7 @@ function getVersion(version: Exclude<PackageVersion, false>): string {
   if (version === 6) return '6.0.0'
   if (version === 7) return '7.0.2'
   if (version === 'api') return '6.0.0'
-  return '7.1.0-dev.20260830.1'
+  return '7.1.2'
 }
 
 function mockInstalled([ts, custom]: Installed) {

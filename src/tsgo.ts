@@ -79,7 +79,7 @@ export function loadTsgoApi(
     throw new Error(
       compiler === 'tsrs'
         ? 'tsrs is not installed or does not support declaration emit. Install `tsrs` or set `tsrs.moduleUrl` to a compatible version.'
-        : 'The selected TypeScript version does not support tsgo. Install `typescript@7.1.0-beta` or newer, or set `tsgo.moduleUrl` to a compatible version.',
+        : 'The selected TypeScript version does not support tsgo. Install TypeScript 7.1, or set `tsgo.moduleUrl` to a compatible version.',
     )
   }
 
