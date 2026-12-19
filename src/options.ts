@@ -48,9 +48,9 @@ export interface Options extends DeprecatedOptions {
    * - `'tsc'` supports the full TypeScript type system.
    * - `'oxc'` is faster but requires code compatible with
    *   [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).
-   * - `'tsgo'` uses the TypeScript Go API of TypeScript 7.1.
+   * - `'tsgo'` uses the declaration emit API of TypeScript 7.1.
    * - `'tsrs'` uses the experimental [tsrs](https://github.com/oxc-project/tsrs)
-   *   API, a Rust port of TypeScript Go. Requires tsrs 7.1. It is never
+   *   API, a Rust port of TypeScript 7. Requires tsrs 7.1. It is never
    *   selected automatically.
    * - A custom {@link Generator} implementation can be provided directly.
    *
@@ -184,7 +184,7 @@ export interface Options extends DeprecatedOptions {
   oxc?: Omit<IsolatedDeclarationsOptions, 'sourcemap'>
 
   /**
-   * Options for the TypeScript Go generator.
+   * Options for the TypeScript 7 generator.
    */
   tsgo?: TsgoOptions
 
@@ -296,7 +296,7 @@ export interface TsgoOptions {
   runExternalCode?: boolean
 
   /**
-   * A `file://` URL of the TypeScript module that provides the TypeScript Go API.
+   * A `file://` URL of the TypeScript module that provides the TypeScript 7 API.
    *
    * Use `import.meta.resolve()` to select an npm alias or another compatible
    * TypeScript module.
@@ -306,7 +306,7 @@ export interface TsgoOptions {
   moduleUrl?: string
 
   /**
-   * Path passed to the TypeScript Go API as `tsserverPath`.
+   * Path passed to the TypeScript 7 API as `tsserverPath`.
    * With the deprecated TypeScript 7.0 backend, the `tsgo` executable to run.
    */
   path?: string

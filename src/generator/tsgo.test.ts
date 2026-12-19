@@ -98,7 +98,7 @@ test('reports a missing project after a configured project cache miss', async ()
 
   const output = await generator.emit('', fileName)
   expect(output.error).toContain(
-    `No TypeScript Go project found for ${fileName}`,
+    `No TypeScript 7 project found for ${fileName}`,
   )
   expect(getDefaultProject).toHaveBeenCalledExactlyOnceWith(fileName)
 })

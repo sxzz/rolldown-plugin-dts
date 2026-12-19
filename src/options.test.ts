@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { styleText } from 'node:util'
 import { normalizePath } from '@sxzz/test-utils'
 import { afterEach, describe, expect, test } from 'vitest'
 import { createLogger, fixture, takeWarnings } from '../tests/utils.ts'
@@ -38,6 +39,7 @@ const TSGO_EXE = path.join(MOCK_ROOT, 'tsgo')
 const CUSTOM_MODULE_PATH = path.join(MOCK_ROOT, 'xxx/lib/index.js')
 const CUSTOM_MODULE_URL = pathToFileURL(CUSTOM_MODULE_PATH).href
 const CUSTOM_API_PATH = path.join(MOCK_ROOT, 'xxx/dist/api/async/api.js')
+const CUSTOM_PACKAGE_JSON_PATH = path.join(MOCK_ROOT, 'xxx/package.json')
 
 type PackageVersion = 6 | 7 | 'api' | 'next' | false
 type Installed = [ts: PackageVersion, custom: PackageVersion]
@@ -47,6 +49,14 @@ function getVersion(version: Exclude<PackageVersion, false>): string {
   if (version === 7) return '7.0.2'
   if (version === 'api') return '6.0.0'
   return '7.1.2'
+}
+
+function isCustomPath(paths: string[] | undefined): boolean {
+  const customRoot = normalizePath(path.join(MOCK_ROOT, 'xxx'))
+  return !!paths?.some((value) => {
+    const normalized = normalizePath(value)
+    return normalized === customRoot || normalized.startsWith(`${customRoot}/`)
+  })
 }
 
 function mockInstalled([ts, custom]: Installed) {
@@ -69,6 +79,10 @@ function mockInstalled([ts, custom]: Installed) {
       case normalizePath(TYPESCRIPT_PACKAGE_JSON_PATH): {
         if (!ts) throw new Error(`Cannot find module '${id}'`)
         return { version: getVersion(ts) }
+      }
+      case normalizePath(CUSTOM_PACKAGE_JSON_PATH): {
+        if (!custom) throw new Error(`Cannot find module '${id}'`)
+        return { version: getVersion(custom) }
       }
     }
     const apiSource =
@@ -98,17 +112,12 @@ function mockInstalled([ts, custom]: Installed) {
       return TYPESCRIPT_MODULE_PATH
     }
     if (id === 'typescript/package.json') {
+      if (isCustomPath(options?.paths)) return CUSTOM_PACKAGE_JSON_PATH
       if (!ts) throw new Error(`Cannot find module '${id}'`)
       return TYPESCRIPT_PACKAGE_JSON_PATH
     }
     if (id === 'typescript/async') {
-      const customRoot = normalizePath(path.join(MOCK_ROOT, 'xxx'))
-      const isCustom = options?.paths?.some((value) => {
-        const normalized = normalizePath(value)
-        return (
-          normalized === customRoot || normalized.startsWith(`${customRoot}/`)
-        )
-      })
+      const isCustom = isCustomPath(options?.paths)
       const installed = isCustom ? custom : ts
       if (!installed || installed === 6) {
         throw new Error(`Cannot find module '${id}'`)
@@ -673,8 +682,14 @@ describe('resolve generator', () => {
         newContext: tsc?.newContext ?? false,
       })
       if (resolved.generator === 'tsgo') {
+        const version = getVersion(
+          installed[tsgo?.moduleUrl === CUSTOM_MODULE_URL ? 1 : 0] as Exclude<
+            PackageVersion,
+            false
+          >,
+        )
         expect(logger.info).toHaveBeenCalledWith(
-          'Emit types with TypeScript Go',
+          `Emit types with ${styleText('underline', `typescript@${version}`)}`,
         )
       }
     },

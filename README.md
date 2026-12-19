@@ -63,7 +63,7 @@ export default defineConfig({
 | --------- | --------------------------------------------------------- | ------------------------------------------- |
 | `tsc`     | Full TypeScript compatibility                             | TypeScript 5.x or 6.x                       |
 | `oxc`     | Fast generation for isolated declarations                 | Code compatible with `isolatedDeclarations` |
-| `tsgo`    | TypeScript Go's asynchronous declaration emit API         | TypeScript 7.1 or later                     |
+| `tsgo`    | TypeScript 7's asynchronous declaration emit API          | TypeScript 7.1 or later                     |
 | `tsrs`    | [tsrs](https://github.com/oxc-project/tsrs), experimental | tsrs 7.1                                    |
 
 When `generator` is omitted, the plugin selects:
@@ -194,13 +194,13 @@ dts({
 })
 ```
 
-### TypeScript Go
+### TypeScript 7
 
 Requires TypeScript 7.1 and a `tsconfig.json`.
 
 | Option                 | Description                                                  | Default                             |
 | ---------------------- | ------------------------------------------------------------ | ----------------------------------- |
-| `tsgo.moduleUrl`       | File URL of the TypeScript package that provides the Go API. | `import.meta.resolve('typescript')` |
+| `tsgo.moduleUrl`       | File URL of the TypeScript package that provides the API.    | `import.meta.resolve('typescript')` |
 | `tsgo.path`            | Custom API server executable, passed as `tsserverPath`.      | Provided by the selected package    |
 | `tsgo.runExternalCode` | Allow execution of content mappers configured in tsconfig.   | `false`                             |
 | `tsgo.vfs`             | Supply transformed source code through a virtual filesystem. | `false`                             |
@@ -242,7 +242,7 @@ JavaScript, use your framework's Rolldown plugin to transform these source files
 
 ### tsrs
 
-Experimental; requires tsrs 7.1. Accepts the same options as TypeScript Go
+Experimental; requires tsrs 7.1. Accepts the same options as TypeScript 7
 under `tsrs.*` (`moduleUrl` defaults to `import.meta.resolve('tsrs')`).
 
 ## Vite

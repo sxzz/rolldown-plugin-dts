@@ -19,7 +19,7 @@ const debug = createDebug('rolldown-plugin-dts:tsgo')
 
 export interface TsgoGeneratorOptions {
   /**
-   * Compiler package providing the TypeScript Go API.
+   * Compiler package providing the TypeScript 7 API.
    * @default 'tsgo'
    */
   compiler?: NativeCompiler
@@ -171,7 +171,7 @@ export class TsgoGenerator implements Generator {
   }
 
   private get displayName(): string {
-    return this.options.compiler === 'tsrs' ? 'tsrs' : 'TypeScript Go'
+    return this.options.compiler === 'tsrs' ? 'tsrs' : 'TypeScript 7'
   }
 
   private formatDiagnostics(diagnostics: readonly Diagnostic[]): string {
