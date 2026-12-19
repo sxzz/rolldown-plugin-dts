@@ -48,10 +48,10 @@ export interface Options extends DeprecatedOptions {
    * - `'tsc'` supports the full TypeScript type system.
    * - `'oxc'` is faster but requires code compatible with
    *   [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).
-   * - `'tsgo'` uses the experimental TypeScript Go API.
-   * - `'tsrs'` uses the highly experimental [tsrs](https://github.com/oxc-project/tsrs)
-   *   API, a Rust port of TypeScript Go. Only the latest `tsrs` release is
-   *   supported. It is never selected automatically.
+   * - `'tsgo'` uses the TypeScript Go API of TypeScript 7.1.
+   * - `'tsrs'` uses the experimental [tsrs](https://github.com/oxc-project/tsrs)
+   *   API, a Rust port of TypeScript Go. Requires tsrs 7.1. It is never
+   *   selected automatically.
    * - A custom {@link Generator} implementation can be provided directly.
    *
    * When omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,
@@ -184,13 +184,12 @@ export interface Options extends DeprecatedOptions {
   oxc?: Omit<IsolatedDeclarationsOptions, 'sourcemap'>
 
   /**
-   * **[Experimental]** Options for the TypeScript Go generator.
+   * Options for the TypeScript Go generator.
    */
   tsgo?: TsgoOptions
 
   /**
-   * **[Highly experimental]** Options for the tsrs generator.
-   * Only the latest `tsrs` release is supported.
+   * **[Experimental]** Options for the tsrs generator. Requires tsrs 7.1.
    */
   tsrs?: TsrsOptions
 
@@ -316,6 +315,7 @@ export interface TsgoOptions {
    * Supplies Rolldown-transformed source code to the `tsgo` API through a
    * virtual filesystem.
    *
+   * @experimental
    * @default false
    */
   vfs?: boolean
@@ -346,6 +346,7 @@ export interface TsrsOptions {
    * Supplies Rolldown-transformed source code to the tsrs API through a
    * virtual filesystem.
    *
+   * @experimental
    * @default false
    */
   vfs?: boolean
@@ -373,7 +374,7 @@ export type OptionsResolved = Overwrite<
   }
 >
 
-const warnedNative = new Set<NativeCompiler>()
+let warnedTsrs = false
 
 export function resolveOptions({
   generator,
@@ -606,12 +607,10 @@ export function resolveOptions({
       optionsLogger.warn(
         'The `tsgo` generator on TypeScript 7.0 is deprecated and will be removed in the next minor. Upgrade to TypeScript 7.1 or later.',
       )
-    } else if (!warnedNative.has(compiler)) {
-      warnedNative.add(compiler)
+    } else if (compiler === 'tsrs' && !warnedTsrs) {
+      warnedTsrs = true
       optionsLogger.warn(
-        compiler === 'tsrs'
-          ? 'tsrs support is highly experimental and may change or break without notice. Some options will be unavailable.'
-          : 'TypeScript Go is experimental. Some options will be unavailable.',
+        'tsrs support is experimental. Some options will be unavailable.',
       )
     }
     if (legacyTsgo) {

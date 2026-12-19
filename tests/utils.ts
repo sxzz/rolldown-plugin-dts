@@ -43,10 +43,7 @@ export const recordedLogs: { warnings: string[]; errors: string[] } = {
  * per test file. They depend on the order of tests rather than on a single
  * test, so they are not recorded.
  */
-const ONCE_PER_FILE_WARNINGS = [
-  'TypeScript Go is experimental.',
-  'tsrs support is highly experimental',
-]
+const ONCE_PER_FILE_WARNINGS = ['tsrs support is experimental.']
 
 export function recordLog(level: 'warn' | 'error', message: string): void {
   if (level === 'error') {

@@ -189,7 +189,6 @@ describe('TypeScript 7.0 CLI backend (deprecated)', () => {
       })
       expect(resolved.generator).toBe('tsgo')
       expect(resolved.tsgo.path).toBe(TSGO_EXE)
-      // The deprecation replaces the generic experimental warning.
       expect(takeWarnings()).toEqual([expect.stringContaining('deprecated')])
       expect(createGenerator(resolved, () => undefined)).toBeInstanceOf(
         TsgoCliGenerator,
