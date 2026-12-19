@@ -29,7 +29,7 @@ catalog:
   ts-macro: ^0.3.7
   tsdown: ^0.23.10
   tsnapi: ^1.6.1
-  tsrs: 7.1.0-rc.5
+  tsrs: 7.1.0
   typescript: ^6.0.3
   typescript-next: 'npm:typescript@7.1.2'
   vitest: ^5.1.2
