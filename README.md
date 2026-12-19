@@ -59,12 +59,12 @@ export default defineConfig({
 
 ## Generators
 
-| Generator | Use it for                                                       | Requirement                                 |
-| --------- | ---------------------------------------------------------------- | ------------------------------------------- |
-| `tsc`     | Full TypeScript compatibility                                    | TypeScript 5.x or 6.x                       |
-| `oxc`     | Fast generation for isolated declarations                        | Code compatible with `isolatedDeclarations` |
-| `tsgo`    | TypeScript Go's asynchronous declaration emit API                | TypeScript 7.1 or later                     |
-| `tsrs`    | [tsrs](https://github.com/oxc-project/tsrs), highly experimental | Latest `tsrs` release                       |
+| Generator | Use it for                                                | Requirement                                 |
+| --------- | --------------------------------------------------------- | ------------------------------------------- |
+| `tsc`     | Full TypeScript compatibility                             | TypeScript 5.x or 6.x                       |
+| `oxc`     | Fast generation for isolated declarations                 | Code compatible with `isolatedDeclarations` |
+| `tsgo`    | TypeScript Go's asynchronous declaration emit API         | TypeScript 7.1 or later                     |
+| `tsrs`    | [tsrs](https://github.com/oxc-project/tsrs), experimental | tsrs 7.1                                    |
 
 When `generator` is omitted, the plugin selects:
 
@@ -196,7 +196,7 @@ dts({
 
 ### TypeScript Go
 
-Experimental. Requires TypeScript 7.1 and a `tsconfig.json`.
+Requires TypeScript 7.1 and a `tsconfig.json`.
 
 | Option                 | Description                                                  | Default                             |
 | ---------------------- | ------------------------------------------------------------ | ----------------------------------- |
@@ -209,7 +209,8 @@ Experimental. Requires TypeScript 7.1 and a `tsconfig.json`.
   config file; `tsconfigRaw` and `compilerOptions` do not override them.
 - Declaration maps require `compilerOptions.declarationMap: true` in the config
   file; setting only the plugin's `sourcemap: true` produces a warning.
-- With `tsgo.vfs: true`, source transforms must run before the dts transform hook.
+- `tsgo.vfs` is experimental. With `tsgo.vfs: true`, source transforms must run
+  before the dts transform hook.
   Non-Volar custom languages also require a `toTsFilename` mapping.
   Volar integrations, including `tsc.vue`, require `tsc`.
 
@@ -241,9 +242,8 @@ JavaScript, use your framework's Rolldown plugin to transform these source files
 
 ### tsrs
 
-Highly experimental; only the latest `tsrs` release is supported. Accepts the
-same options as TypeScript Go under `tsrs.*` (`moduleUrl` defaults to
-`import.meta.resolve('tsrs')`).
+Experimental; requires tsrs 7.1. Accepts the same options as TypeScript Go
+under `tsrs.*` (`moduleUrl` defaults to `import.meta.resolve('tsrs')`).
 
 ## Vite
 
