@@ -77,7 +77,8 @@ function createTsProgram({
   const baseDir = tsconfig ? path.dirname(tsconfig) : cwd
   const parsedConfig = ts.parseJsonConfigFileContent(
     tsconfigRaw,
-    fsSystem,
+    // Only eager mode uses the files discovered by expanding tsconfig globs.
+    entries ? { ...fsSystem, readDirectory: () => [] } : fsSystem,
     baseDir,
     undefined,
     undefined,
