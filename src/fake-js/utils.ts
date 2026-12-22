@@ -109,7 +109,11 @@ export function isHelperImport(node: t.Node): boolean {
   )
 }
 
-const REFERENCE_RE = /\/\s*<reference\s+(?:path|types)=/
+// Hoisted to the top of the chunk. The attribute may follow others, e.g. `preserve`.
+const REFERENCE_RE = /^\/\s*<reference\s(?:[^>]*\s)?(?:path|types|lib)\s*=/
+// Only meaningful in their own file, so they are dropped instead of hoisted.
+const FILE_DIRECTIVE_RE =
+  /^\/\s*<(?:reference\s(?:[^>]*\s)?no-default-lib\s*=|amd-module\b|amd-dependency\b)/
 export function collectReferenceDirectives(
   comment: readonly t.Comment[],
   negative = false,
@@ -186,7 +190,9 @@ export function inheritNodeComments<T extends t.Node>(
 
   newNode.comments = newNode.comments.filter(
     (comment) =>
-      !REFERENCE_RE.test(comment.value) && !isSourceMapPragma(comment),
+      !REFERENCE_RE.test(comment.value) &&
+      !FILE_DIRECTIVE_RE.test(comment.value) &&
+      !isSourceMapPragma(comment),
   )
 
   return newNode

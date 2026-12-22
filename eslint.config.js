@@ -1,6 +1,7 @@
 import { sxzz } from '@sxzz/eslint-config'
 
 export default sxzz({
+  oxfmt: true,
   pnpm: true,
 }).append({
   ignores: [

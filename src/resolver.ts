@@ -1,5 +1,4 @@
 import path from 'node:path'
-import { createResolver } from 'dts-resolver'
 import { createDebug } from 'obug'
 import { ResolverFactory } from 'rolldown/experimental'
 import { importerId, include } from 'rolldown/filter'
@@ -12,6 +11,7 @@ import {
   RE_NODE_MODULES,
   RE_TS,
 } from './filename.ts'
+import { isFilePath } from './utils/path.ts'
 import type { OptionsResolved } from './options.ts'
 import type { Plugin, ResolvedId } from 'rolldown'
 
@@ -46,10 +46,13 @@ export function createDtsResolvePlugin({
     )
   }
 
-  const baseDtsResolver = createResolver({
-    tsconfig,
-    resolveNodeModules: true,
-    ResolverFactory,
+  const dtsResolver = new ResolverFactory({
+    // Without `require`, dual packages resolve to their ESM types: CommonJS
+    // types often use `export =`, which cannot be bundled.
+    conditionNames: ['types', 'typings', 'import'],
+    tsconfig: tsconfig
+      ? { configFile: tsconfig, references: 'auto' }
+      : undefined,
   })
   const moduleSideEffects = sideEffects ? true : null
 
@@ -118,12 +121,18 @@ export function createDtsResolvePlugin({
           }
         }
 
-        // eslint-disable-next-line unicorn/prefer-early-return
         if (isSourceFile(dtsResolution)) {
           debug('Resolving dts import to source file:', id)
           // It's a .ts / custom language source file, so we load it to ensure its .d.ts is generated,
           // then redirect the import to the future .d.ts path
-          await this.load({ id: dtsResolution })
+          await this.load(
+            rolldownResolution?.id === dtsResolution
+              ? {
+                  id: dtsResolution,
+                  packageJsonPath: rolldownResolution.packageJsonPath,
+                }
+              : { id: dtsResolution },
+          )
           return {
             id: filename_to_dts(dtsResolution, languageContext),
             moduleSideEffects,
@@ -150,7 +159,7 @@ export function createDtsResolvePlugin({
         // TODO reference
       )
     } else {
-      dtsPath = baseDtsResolver(id, importer)
+      dtsPath = dtsResolver.resolveDtsSync(importer, id).path
     }
     debug('Using %s for dts import: %O -> %O', resolver, id, dtsPath)
 
@@ -172,8 +181,4 @@ export function createDtsResolvePlugin({
 
     return dtsPath
   }
-}
-
-function isFilePath(id: string) {
-  return id.startsWith('.') || path.isAbsolute(id)
 }

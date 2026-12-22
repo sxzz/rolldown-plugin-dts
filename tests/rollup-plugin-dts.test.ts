@@ -2,9 +2,9 @@
 
 import { glob } from 'node:fs/promises'
 import path from 'node:path'
-import { rolldownBuild, testFixtures } from '@sxzz/test-utils'
+import { testFixtures } from '@sxzz/test-utils'
 import { expect } from 'vitest'
-import { dts } from '../src/index.ts'
+import { buildDts, takeWarnings } from './utils.ts'
 
 await testFixtures(
   'tests/rollup-plugin-dts/**/{index,main-a}.d.ts',
@@ -21,15 +21,13 @@ await testFixtures(
     }
 
     let error: any
-    const snapshot = await rolldownBuild(
+    const snapshot = await buildDts(
       entries,
-      [
-        dts({
-          tsconfig: false,
-          dtsOnly: true,
-          sourcemap: false,
-        }),
-      ],
+      {
+        tsconfig: false,
+        dtsOnly: true,
+        sourcemap: false,
+      },
       {
         treeshake: true,
         external: ['typescript', 'rollup'],
@@ -37,6 +35,17 @@ await testFixtures(
     )
       .then(({ snapshot }) => snapshot)
       .catch((_error) => ((error = _error), undefined))
+
+    if (id.includes('issue-89-import-equals')) {
+      const warnings = takeWarnings()
+      expect(warnings).toHaveLength(2)
+      expect(warnings).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('index.d.ts uses CommonJS dts syntax'),
+          expect.stringContaining('bar.d.ts uses CommonJS dts syntax'),
+        ]),
+      )
+    }
 
     if (id.includes('error')) {
       return expect(error).toBeTruthy()

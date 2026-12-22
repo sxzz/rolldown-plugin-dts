@@ -19,7 +19,7 @@ const debug = createDebug('rolldown-plugin-dts:tsgo')
 
 export interface TsgoGeneratorOptions {
   /**
-   * Compiler package providing the TypeScript Go API.
+   * Compiler package providing the TypeScript 7 API.
    * @default 'tsgo'
    */
   compiler?: NativeCompiler
@@ -105,22 +105,24 @@ export class TsgoGenerator implements Generator {
 
     if (this.options.typecheck) this.assertNoCheckDisabled()
 
-    // eslint-disable-next-line unicorn/prefer-early-return
-    if (this.options.languageContext.contentMapperExtensions.length) {
-      // Mapper setup and transform errors can otherwise produce empty declarations.
-      const project = this.snapshot.getConfiguredProject(tsconfig)
-      if (project) {
-        const diagnostics = (
-          await Promise.all([
-            project.program.getConfigFileParsingDiagnostics(),
-            project.program.getSyntacticDiagnostics(),
-          ])
-        )
-          .flat()
-          .filter(isMapperDiagnostic)
-        if (diagnostics.length) {
-          throw new Error(this.formatDiagnostics(diagnostics))
-        }
+    // Mapper setup and transform errors can otherwise produce empty declarations.
+    // Ask TypeScript whether mappers are configured: one whose extensions
+    // could not be resolved adds none to the language context.
+    const project = this.snapshot.getConfiguredProject(tsconfig)
+    const raw = project?.parsedCommandLine.raw as
+      | { contentMappers?: unknown[] }
+      | undefined
+    if (project && raw?.contentMappers?.length) {
+      const diagnostics = (
+        await Promise.all([
+          project.program.getConfigFileParsingDiagnostics(),
+          project.program.getSyntacticDiagnostics(),
+        ])
+      )
+        .flat()
+        .filter(isMapperDiagnostic)
+      if (diagnostics.length) {
+        throw new Error(this.formatDiagnostics(diagnostics))
       }
     }
   }
@@ -169,7 +171,7 @@ export class TsgoGenerator implements Generator {
   }
 
   private get displayName(): string {
-    return this.options.compiler === 'tsrs' ? 'tsrs' : 'TypeScript Go'
+    return this.options.compiler === 'tsrs' ? 'tsrs' : 'TypeScript 7'
   }
 
   private formatDiagnostics(diagnostics: readonly Diagnostic[]): string {
@@ -346,8 +348,14 @@ export class TsgoGenerator implements Generator {
               })
             })
     if (!project) {
+      // TypeScript leaves a file out when its extension belongs to a content
+      // mapper whose `include` does not match it (TS18140), which is only
+      // reported by type checking.
+      const hint = this.options.languageContext.isContentMappedFile(fileName)
+        ? 'Please check that it matches your tsconfig and the `include` of a content mapper.'
+        : 'Please check your tsconfig and custom language filename mapping.'
       return {
-        error: `No ${this.displayName} project found for ${fileName}. Please check your tsconfig and custom language filename mapping.`,
+        error: `No ${this.displayName} project found for ${fileName}. ${hint}`,
       }
     }
 
@@ -423,7 +431,8 @@ function isMapperDiagnostic({ source, code }: Diagnostic): boolean {
     (code >= 18075 && code <= 18079) ||
     (code >= 18081 && code <= 18083) ||
     code === 18099 ||
-    (code >= 18118 && code <= 18123)
+    (code >= 18118 && code <= 18123) ||
+    code === 18141
   )
 }
 

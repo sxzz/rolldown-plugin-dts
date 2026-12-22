@@ -1,4 +1,5 @@
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { styleText } from 'node:util'
 import {
   getPackageInfo,
   require,
@@ -10,7 +11,7 @@ import type { Logger } from './options.ts'
 import type * as TsgoApiModule from 'typescript-next/async'
 import type * as TsgoFsModule from 'typescript-next/fs'
 
-/** Compilers exposing the TypeScript Go Node API. */
+/** Compilers exposing the TypeScript 7 Node API. */
 export type NativeCompiler = 'tsgo' | 'tsrs'
 
 const PACKAGE_NAMES: Record<NativeCompiler, string> = {
@@ -79,16 +80,30 @@ export function loadTsgoApi(
     throw new Error(
       compiler === 'tsrs'
         ? 'tsrs is not installed or does not support declaration emit. Install `tsrs` or set `tsrs.moduleUrl` to a compatible version.'
-        : 'The selected TypeScript version does not support tsgo. Install `typescript@7.1.0-beta` or newer, or set `tsgo.moduleUrl` to a compatible version.',
+        : 'The selected TypeScript version does not support tsgo. Install TypeScript 7.1, or set `tsgo.moduleUrl` to a compatible version.',
     )
   }
 
-  logger?.info(
-    compiler === 'tsrs'
-      ? 'Emit types with tsrs'
-      : 'Emit types with TypeScript Go',
-  )
+  if (logger) {
+    const label = getTsgoPackageLabel(moduleUrl!, compiler)
+    logger.info(`Emit types with ${styleText('underline', label)}`)
+  }
   return api
+}
+
+// Read the version next to `moduleUrl` so aliased packages (`typescript-next`)
+// and custom URLs report what is actually loaded.
+function getTsgoPackageLabel(
+  moduleUrl: string,
+  compiler: NativeCompiler,
+): string {
+  const modulePath = getTsgoModulePath(moduleUrl, compiler)
+  const pkgJsonPath = resolveSubpath(compiler, modulePath, 'package.json')
+  const pkg = pkgJsonPath
+    ? tryRequire<{ name?: string; version?: string }>(pkgJsonPath)
+    : undefined
+  const name = pkg?.name || PACKAGE_NAMES[compiler]
+  return pkg?.version ? `${name}@${pkg.version}` : name
 }
 
 export function loadTsgoFileSystem(

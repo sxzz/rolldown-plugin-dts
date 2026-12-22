@@ -1,0 +1,207 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`module augmentation > keeps augmentations that cannot be redirected 1`] = `
+"// index.d.ts
+interface Foo {
+  foo: string;
+}
+interface Hidden {
+  hidden: string;
+}
+export declare function useHidden(): Hidden;
+declare module "./foo.js" {
+  interface Foo {
+    bar: string;
+  }
+}
+declare module "./foo.js" {
+  interface Hidden {
+    bar: string;
+  }
+}
+declare module "./unused.js" {
+  interface Unused {
+    bar: string;
+  }
+}
+declare module "unknown-pkg" {
+  interface Unknown {
+    bar: string;
+  }
+}
+declare module "./missing.js" {
+  interface Missing {
+    bar: string;
+  }
+}
+export type { Foo as Renamed };"
+`;
+
+exports[`module augmentation > shared chunk binding the augmented name twice > minifyInternalExports: false 1`] = `
+"// a.d.ts
+import { Foo as Foo$1, Foo$1 as Foo } from "./two-CYQfP1ty.js";
+declare module "./one.js" {
+  interface Foo {
+    a: string;
+  }
+}
+declare module "./two-CYQfP1ty.js" {
+  interface Foo {
+    a: number;
+  }
+}
+export declare function a(one: Foo, two: Foo$1): void;
+// b.d.ts
+import { Foo as Foo$1, Foo$1 as Foo } from "./two-CYQfP1ty.js";
+export declare function b(one: Foo, two: Foo$1): void;
+// two-CYQfP1ty.d.ts
+interface Foo$1 {
+  one: string;
+}
+export interface Foo {
+  two: string;
+}
+export { Foo$1 };"
+`;
+
+exports[`module augmentation > shared chunk exporting another declaration under the augmented name 1`] = `
+"// a.d.ts
+import { Foo, X } from "./other-DFOhkyAM.js";
+declare module "./other-DFOhkyAM.js" {
+  interface Foo {
+    a: string;
+  }
+}
+declare module "./other.js" {
+  interface Foo {
+    a: string;
+  }
+}
+export declare function a(foo: Foo, other: X): void;
+// b.d.ts
+import { Foo, X } from "./other-DFOhkyAM.js";
+export declare function b(foo: Foo, other: X): void;
+// other-DFOhkyAM.d.ts
+export interface Foo {
+  foo: string;
+}
+interface X {
+  x: string;
+}
+export { X };"
+`;
+
+exports[`module augmentation > targets a package bundled from node_modules 1`] = `
+"// index.d.ts
+interface StoreMutators<S, A> {}
+type Mutate<S, Ms> = Ms extends [infer K extends keyof StoreMutators<S, unknown>] ? StoreMutators<S, unknown>[K] : S;
+export declare function createStore<S>(): S;
+declare module "./index.js" {
+  interface StoreMutators<S, A> {
+    'aug-pkg/devtools': S & {
+      devtools: A;
+    };
+  }
+}
+export declare function devtools(): void;
+export type { Mutate, StoreMutators };"
+`;
+
+exports[`module augmentation > targets an entry re-exporting a shared chunk (minifyInternalExports: false) 1`] = `
+"// index-LO_v7Xea.d.ts
+export interface Options {
+  base: boolean;
+}
+export declare function define(options: Options): Options;
+// index.d.ts
+import { Options, define } from "./index-LO_v7Xea.js";
+export { type Options, define };
+// plugins/a.d.ts
+import { Options } from "../index-LO_v7Xea.js";
+declare module "../index.js" {
+  interface Options {
+    a?: boolean;
+  }
+}
+export declare function pluginA(options: Options): Options;
+// plugins/b.d.ts
+import { Options } from "../index-LO_v7Xea.js";
+declare module "../index.js" {
+  interface Options {
+    b?: boolean;
+  }
+}
+export declare function pluginB(options: Options): Options;"
+`;
+
+exports[`module augmentation > targets an entry re-exporting a shared chunk (minifyInternalExports: true) 1`] = `
+"// index-BhFIsIte.d.ts
+interface Options {
+  base: boolean;
+}
+declare function define(options: Options): Options;
+export { Options as n, define as t };
+// index.d.ts
+import { n as Options, t as define } from "./index-BhFIsIte.js";
+export { type Options, define };
+// plugins/a.d.ts
+import { n as Options } from "../index-BhFIsIte.js";
+declare module "../index.js" {
+  interface Options {
+    a?: boolean;
+  }
+}
+export declare function pluginA(options: Options): Options;
+// plugins/b.d.ts
+import { n as Options } from "../index-BhFIsIte.js";
+declare module "../index.js" {
+  interface Options {
+    b?: boolean;
+  }
+}
+export declare function pluginB(options: Options): Options;"
+`;
+
+exports[`module augmentation > targets another entry 1`] = `
+"// index.d.ts
+interface Options {
+  base: boolean;
+}
+export declare function define(options: Options): Options;
+export type { Options };
+// plugins/a.d.ts
+import { Options } from "../index.js";
+declare module "../index.js" {
+  interface Options {
+    a?: boolean;
+  }
+}
+export declare function pluginA(options: Options): Options;
+// plugins/b.d.ts
+import { Options } from "../index.js";
+declare module "../index.js" {
+  interface Options {
+    b?: boolean;
+  }
+}
+export declare function pluginB(options: Options): Options;"
+`;
+
+exports[`module augmentation > targets the same chunk 1`] = `
+"// index.d.ts
+declare module "./index.js" {
+  interface Foo {
+    bar: string;
+  }
+}
+declare module "./index.js" {
+  interface Foo {
+    baz: number;
+  }
+}
+interface Foo {
+  foo: string;
+}
+export declare function createFoo(): Foo;
+export type { Foo };"
+`;

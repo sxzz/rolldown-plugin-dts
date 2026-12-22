@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "isolatedDeclarations": true,
+    "allowImportingTsExtensions": true,
+    "declaration": true
+  },
+  "include": ["*.ts"]
+}

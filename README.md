@@ -8,7 +8,7 @@ A Rolldown plugin that generates and bundles TypeScript declaration files.
 
 ## Install
 
-Requires Rolldown 1.2.0 or later and Node.js
+Requires Rolldown 1.5.0 or later and Node.js
 `^22.18.0 || ^24.11.0 || >=26.0.0`.
 
 ```bash
@@ -19,7 +19,7 @@ Install the compiler required by your generator:
 
 ```bash
 npm i -D typescript@^6          # tsc
-npm i -D typescript@7.1.0-beta  # tsgo API
+npm i -D typescript@~7.1.0      # tsgo API
 npm i -D tsrs                   # tsrs API
 ```
 
@@ -59,12 +59,12 @@ export default defineConfig({
 
 ## Generators
 
-| Generator | Use it for                                                       | Requirement                                 |
-| --------- | ---------------------------------------------------------------- | ------------------------------------------- |
-| `tsc`     | Full TypeScript compatibility                                    | TypeScript 5.x or 6.x                       |
-| `oxc`     | Fast generation for isolated declarations                        | Code compatible with `isolatedDeclarations` |
-| `tsgo`    | TypeScript Go's asynchronous declaration emit API                | TypeScript 7.1 or later                     |
-| `tsrs`    | [tsrs](https://github.com/oxc-project/tsrs), highly experimental | Latest `tsrs` release                       |
+| Generator | Use it for                                                | Requirement                                 |
+| --------- | --------------------------------------------------------- | ------------------------------------------- |
+| `tsc`     | Full TypeScript compatibility                             | TypeScript 5.x or 6.x                       |
+| `oxc`     | Fast generation for isolated declarations                 | Code compatible with `isolatedDeclarations` |
+| `tsgo`    | TypeScript 7's asynchronous declaration emit API          | TypeScript 7.1 or later                     |
+| `tsrs`    | [tsrs](https://github.com/oxc-project/tsrs), experimental | tsrs 7.1                                    |
 
 When `generator` is omitted, the plugin selects:
 
@@ -111,7 +111,7 @@ dts({
 | `cjsDefault`      | Convert a single default export to `export =`.                                                                       | `false`                 |
 | `sideEffects`     | Mark declaration modules as having side effects.                                                                     | `false`                 |
 | `typecheck`       | Fail the build on type errors, including declaration emit errors. Not supported by `oxc`.                            | `false`                 |
-| `logger`          | Logger implementing `info`, `warn`, and `error`.                                                                     | `console`               |
+| `logger`          | Logger with `info`, `warn`, and `error`. If unset, build messages are Rolldown logs; option messages use `console`.  | Unset                   |
 
 `tsc.*`, `oxc.*`, `tsgo.*`, and `tsrs.*` apply only to their respective
 generators.
@@ -194,14 +194,13 @@ dts({
 })
 ```
 
-### TypeScript Go
+### TypeScript 7
 
-Experimental. Requires `typescript@7.1.0-beta` or a compatible version and a
-`tsconfig.json`.
+Requires TypeScript 7.1 and a `tsconfig.json`.
 
 | Option                 | Description                                                  | Default                             |
 | ---------------------- | ------------------------------------------------------------ | ----------------------------------- |
-| `tsgo.moduleUrl`       | File URL of the TypeScript package that provides the Go API. | `import.meta.resolve('typescript')` |
+| `tsgo.moduleUrl`       | File URL of the TypeScript package that provides the API.    | `import.meta.resolve('typescript')` |
 | `tsgo.path`            | Custom API server executable, passed as `tsserverPath`.      | Provided by the selected package    |
 | `tsgo.runExternalCode` | Allow execution of content mappers configured in tsconfig.   | `false`                             |
 | `tsgo.vfs`             | Supply transformed source code through a virtual filesystem. | `false`                             |
@@ -210,7 +209,8 @@ Experimental. Requires `typescript@7.1.0-beta` or a compatible version and a
   config file; `tsconfigRaw` and `compilerOptions` do not override them.
 - Declaration maps require `compilerOptions.declarationMap: true` in the config
   file; setting only the plugin's `sourcemap: true` produces a warning.
-- With `tsgo.vfs: true`, source transforms must run before the dts transform hook.
+- `tsgo.vfs` is experimental. With `tsgo.vfs: true`, source transforms must run
+  before the dts transform hook.
   Non-Volar custom languages also require a `toTsFilename` mapping.
   Volar integrations, including `tsc.vue`, require `tsc`.
 
@@ -242,9 +242,8 @@ JavaScript, use your framework's Rolldown plugin to transform these source files
 
 ### tsrs
 
-Highly experimental; only the latest `tsrs` release is supported. Accepts the
-same options as TypeScript Go under `tsrs.*` (`moduleUrl` defaults to
-`import.meta.resolve('tsrs')`).
+Experimental; requires tsrs 7.1. Accepts the same options as TypeScript 7
+under `tsrs.*` (`moduleUrl` defaults to `import.meta.resolve('tsrs')`).
 
 ## Vite
 
@@ -293,12 +292,19 @@ The following declaration input cannot be bundled:
 
 Mark dependencies that use unsupported declaration syntax as external.
 
+A module augmentation of a bundled file, such as `declare module './foo.js'`,
+is redirected to the output file that contains `foo`, or to an entry that
+re-exports it. That file must export every augmented declaration under its
+original name; otherwise the augmentation is kept as-is and a warning is
+reported. Augmenting a package that is bundled from `node_modules`, such as
+`declare module 'some-pkg'`, is an error: mark the package as external.
+
 ## Credits
 
-Inspired by
-[rollup-plugin-dts](https://github.com/Swatinem/rollup-plugin-dts), with an
-independent implementation. Its MIT-licensed test suite is used with
-permission.
+[rollup-plugin-dts](https://github.com/Swatinem/rollup-plugin-dts) (LGPL-3.0),
+with an independent implementation. The fixtures in `tests/rollup-plugin-dts`
+are derived from its test suite, used and relicensed under the MIT License with
+the permission of its author, Arpad Borsos (March 2025).
 
 ## Sponsors
 

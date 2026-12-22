@@ -1,0 +1,17 @@
+{
+  "name": "test-content-mapper",
+  "private": true,
+  "type": "module",
+  "typescript": {
+    "contentMapper": {
+      "exec": [
+        "node",
+        "server.mjs"
+      ],
+      "extensions": [
+        ".component"
+      ]
+    }
+  },
+  "main": "server.mjs"
+}

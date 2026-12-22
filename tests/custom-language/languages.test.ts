@@ -1,10 +1,9 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { getLanguagePlugin } from '@astrojs/ts-plugin/dist/language.js'
-import { rolldownBuild } from '@sxzz/test-utils'
 import { describe, expect, test } from 'vitest'
 import { dts } from '../../src/index.ts'
-import { fixture } from '../utils.ts'
+import { buildDts, fixture, rolldownBuild, takeWarnings } from '../utils.ts'
 import type { CustomLanguage } from '../../src/custom-language.ts'
 
 const require = createRequire(import.meta.url)
@@ -19,29 +18,25 @@ describe('volar', () => {
     const tsMacro = createTsMacroLanguage()
 
     test('ts-macro w/ ts-compiler', async () => {
-      const root = fixture('ts-macro')
-      const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
-        dts({
-          dtsOnly: true,
-          tsconfig: path.resolve(root, 'tsconfig.json'),
-          customLanguages: [tsMacro],
-        }),
-      ])
+      const root = fixture('custom-language/languages/ts-macro')
+      const { snapshot } = await buildDts(path.resolve(root, 'main.ts'), {
+        dtsOnly: true,
+        tsconfig: path.resolve(root, 'tsconfig.json'),
+        customLanguages: [tsMacro],
+      })
       expect(snapshot).toMatchSnapshot()
     })
 
     test('vue-sfc w/ ts-macro w/ ts-compiler', async () => {
-      const root = fixture('vue-sfc-with-ts-macro')
-      const { snapshot } = await rolldownBuild(
+      const root = fixture('custom-language/languages/vue-sfc-with-ts-macro')
+      const { snapshot } = await buildDts(
         path.resolve(root, 'main.ts'),
-        [
-          dts({
-            dtsOnly: true,
-            tsconfig: path.resolve(root, 'tsconfig.json'),
-            tsc: { vue: true },
-            customLanguages: [tsMacro],
-          }),
-        ],
+        {
+          dtsOnly: true,
+          tsconfig: path.resolve(root, 'tsconfig.json'),
+          tsc: { vue: true },
+          customLanguages: [tsMacro],
+        },
         { external },
       )
       expect(snapshot).toMatchSnapshot()
@@ -49,21 +44,19 @@ describe('volar', () => {
   })
 
   test('astro', async () => {
-    const root = fixture('astro')
+    const root = fixture('custom-language/languages/astro')
 
-    const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
-      dts({
-        dtsOnly: true,
-        customLanguages: [createAstroLanguage()],
-      }),
-    ])
+    const { snapshot } = await buildDts(path.resolve(root, 'main.ts'), {
+      dtsOnly: true,
+      customLanguages: [createAstroLanguage()],
+    })
     expect(snapshot).toMatchSnapshot()
   })
 
   test.each(['oxc', 'tsc'] as const)(
     'custom without volar (%s)',
     async (generator) => {
-      const root = fixture('custom-language')
+      const root = fixture('custom-language/languages/custom')
 
       const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
         {
@@ -100,7 +93,7 @@ describe('volar', () => {
   )
 
   test('custom without volar (tsgo vfs)', async () => {
-    const root = fixture('custom-language')
+    const root = fixture('custom-language/languages/custom')
     const { snapshot } = await rolldownBuild(path.resolve(root, 'main.ts'), [
       {
         name: 'convert-custom-to-ts',
@@ -129,6 +122,12 @@ describe('volar', () => {
 
     expect(snapshot).toMatchSnapshot()
     expect(snapshot).toContain('declare const foo: string')
+    // `convert-custom-to-ts` returns no source map
+    expect(takeWarnings()).toEqual([
+      expect.stringContaining(
+        'a plugin (convert-custom-to-ts) was used to transform files',
+      ),
+    ])
   })
 })
 

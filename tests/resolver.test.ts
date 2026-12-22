@@ -1,0 +1,120 @@
+import path from 'node:path'
+import { describe, expect, test } from 'vitest'
+import { dts } from '../src/index.ts'
+import { buildDts, fixture, rolldownBuild } from './utils.ts'
+
+test('resolve dependencies', async () => {
+  const { snapshot } = await buildDts(
+    fixture('resolver/resolve-dep.ts'),
+    {
+      generator: 'oxc',
+      dtsOnly: true,
+    },
+    { external: ['rolldown'] },
+  )
+  expect(snapshot).contain('type TsconfigResult')
+  expect(snapshot).not.contain('node_modules/rolldown')
+})
+
+test('resolve dts', async () => {
+  const { snapshot } = await buildDts(fixture('resolver/resolve-dts/index.ts'))
+  expect(snapshot).matchSnapshot()
+})
+
+test('resolve dts keeps the package type of source files', async () => {
+  const root = fixture('resolver/source-package-type')
+  const loaded = Promise.withResolvers<void>()
+  const { chunks } = await rolldownBuild(path.join(root, 'index.ts'), [
+    dts({ cwd: root }),
+    {
+      name: 'declaration-first',
+      load(id) {
+        if (path.normalize(id) === path.join(root, 'a.ts')) loaded.resolve()
+      },
+      async transform(_code, id) {
+        if (path.normalize(id) === path.join(root, 'b.ts')) await loaded.promise
+      },
+    },
+  ])
+  const js = chunks.find(
+    (chunk) => chunk.type === 'chunk' && chunk.fileName === 'index.js',
+  )
+  if (!js || js.type !== 'chunk') throw new Error('Missing index.js output')
+  const url = `data:text/javascript,${encodeURIComponent(js.code)}`
+  const { value } = await import(/* @vite-ignore */ url)
+  expect(value).toEqual({ __esModule: true, default: 'default-field' })
+})
+
+describe('resolve paths', () => {
+  test.each(['oxc', 'tsc'] as const)('resolver: %s', async (resolver) => {
+    const root = fixture('resolver/paths')
+    const { snapshot } = await buildDts(path.resolve(root, 'index.ts'), {
+      generator: 'oxc',
+      dtsOnly: true,
+      tsconfig: path.resolve(root, 'tsconfig.json'),
+      resolver,
+    })
+    expect(snapshot).toMatchSnapshot()
+  })
+})
+
+test('keeps untyped JS dependencies external with emitJs', async () => {
+  const root = fixture('resolver/emit-js-untyped-dep')
+
+  const { chunks } = await buildDts(
+    [path.join(root, 'index.ts')],
+    { emitJs: true, tsconfig: false, dtsOnly: true },
+    { cwd: root },
+  )
+  expect(chunks[0].code).toContain('from "untyped-dep"')
+})
+
+test('should error when file import cannot be found', async () => {
+  await expect(() =>
+    buildDts(fixture('resolver/unresolved-import/ts.ts'), {
+      dtsOnly: true,
+    }),
+  ).rejects.toThrow("Could not resolve './missing-file'")
+})
+
+// https://github.com/sxzz/rolldown-plugin-dts/issues/136
+test('css.ts files', async () => {
+  const root = fixture('resolver/css-ts')
+  const { snapshot } = await buildDts(path.resolve(root, 'index.ts'), {
+    dtsOnly: true,
+  })
+  expect(snapshot).toMatchSnapshot()
+})
+
+// https://github.com/rolldown/tsdown/issues/170
+test('real css imports are externalized', async () => {
+  const root = fixture('resolver/css-real')
+  const { snapshot } = await buildDts(path.resolve(root, 'index.ts'), {
+    dtsOnly: true,
+  })
+  expect(snapshot).toMatchSnapshot()
+  expect(snapshot).not.toContain('.main')
+})
+
+test('scss imports are externalized', async () => {
+  const root = fixture('resolver/css-scss')
+  const { snapshot } = await buildDts(path.resolve(root, 'index.ts'), {
+    dtsOnly: true,
+  })
+  expect(snapshot).toMatchSnapshot()
+  expect(snapshot).not.toContain('.main')
+})
+
+describe('dts input', () => {
+  test('resolves the ESM types of a dual package', async () => {
+    const root = fixture('resolver/dual-types-dep')
+
+    const { chunks } = await buildDts(
+      [path.join(root, 'index.d.ts')],
+      { dtsOnly: true },
+      { cwd: root },
+    )
+    expect(chunks[0].code).toContain("'esm'")
+    expect(chunks[0].code).not.toContain("'cjs'")
+  })
+})

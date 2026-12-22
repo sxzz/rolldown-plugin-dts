@@ -5,10 +5,15 @@ import { isDeepStrictEqual } from 'node:util'
 import {
   getTsconfig,
   readTsconfig,
+  type TsconfigCache,
   type TsconfigJson,
   type TsconfigJsonResolved,
 } from 'get-tsconfig'
 import { createDebug } from 'obug'
+import {
+  getContentMapperExtensions,
+  type ContentMapperConfig,
+} from './content-mapper.ts'
 import { LanguageContext, type CustomLanguage } from './custom-language.ts'
 import { resolveTsgoPath } from './generator/tsgo-cli.ts'
 import {
@@ -43,10 +48,10 @@ export interface Options extends DeprecatedOptions {
    * - `'tsc'` supports the full TypeScript type system.
    * - `'oxc'` is faster but requires code compatible with
    *   [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).
-   * - `'tsgo'` uses the experimental TypeScript Go API.
-   * - `'tsrs'` uses the highly experimental [tsrs](https://github.com/oxc-project/tsrs)
-   *   API, a Rust port of TypeScript Go. Only the latest `tsrs` release is
-   *   supported. It is never selected automatically.
+   * - `'tsgo'` uses the declaration emit API of TypeScript 7.1.
+   * - `'tsrs'` uses the experimental [tsrs](https://github.com/oxc-project/tsrs)
+   *   API, a Rust port of TypeScript 7. Requires tsrs 7.1. It is never
+   *   selected automatically.
    * - A custom {@link Generator} implementation can be provided directly.
    *
    * When omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,
@@ -147,9 +152,9 @@ export interface Options extends DeprecatedOptions {
   sideEffects?: boolean
 
   /**
-   * Logger used for plugin messages.
-   *
-   * @default console
+   * Logger used for plugin messages. Without one, messages of the build are
+   * reported as Rolldown logs, and messages of resolving options are printed to
+   * the console.
    */
   logger?: Logger
 
@@ -179,13 +184,12 @@ export interface Options extends DeprecatedOptions {
   oxc?: Omit<IsolatedDeclarationsOptions, 'sourcemap'>
 
   /**
-   * **[Experimental]** Options for the TypeScript Go generator.
+   * Options for the TypeScript 7 generator.
    */
   tsgo?: TsgoOptions
 
   /**
-   * **[Highly experimental]** Options for the tsrs generator.
-   * Only the latest `tsrs` release is supported.
+   * **[Experimental]** Options for the tsrs generator. Requires tsrs 7.1.
    */
   tsrs?: TsrsOptions
 
@@ -292,7 +296,7 @@ export interface TsgoOptions {
   runExternalCode?: boolean
 
   /**
-   * A `file://` URL of the TypeScript module that provides the TypeScript Go API.
+   * A `file://` URL of the TypeScript module that provides the TypeScript 7 API.
    *
    * Use `import.meta.resolve()` to select an npm alias or another compatible
    * TypeScript module.
@@ -302,7 +306,7 @@ export interface TsgoOptions {
   moduleUrl?: string
 
   /**
-   * Path passed to the TypeScript Go API as `tsserverPath`.
+   * Path passed to the TypeScript 7 API as `tsserverPath`.
    * With the deprecated TypeScript 7.0 backend, the `tsgo` executable to run.
    */
   path?: string
@@ -311,6 +315,7 @@ export interface TsgoOptions {
    * Supplies Rolldown-transformed source code to the `tsgo` API through a
    * virtual filesystem.
    *
+   * @experimental
    * @default false
    */
   vfs?: boolean
@@ -341,6 +346,7 @@ export interface TsrsOptions {
    * Supplies Rolldown-transformed source code to the tsrs API through a
    * virtual filesystem.
    *
+   * @experimental
    * @default false
    */
   vfs?: boolean
@@ -364,10 +370,11 @@ export type OptionsResolved = Overwrite<
     tsrs: TsrsOptions
     languageContext: LanguageContext
     tsc: Overwrite<Required<TscOptions>, { vue: false | VueLanguageOptions }>
+    logger?: Logger
   }
 >
 
-const warnedNative = new Set<NativeCompiler>()
+let warnedTsrs = false
 
 export function resolveOptions({
   generator,
@@ -381,7 +388,7 @@ export function resolveOptions({
   resolver = 'oxc',
   cjsDefault = false,
   sideEffects = false,
-  logger = console,
+  logger,
   customLanguages,
   typecheck = false,
   tsc,
@@ -393,10 +400,15 @@ export function resolveOptions({
   tsrs,
   ...deprecated
 }: Options): OptionsResolved {
+  // No plugin context exists yet to report Rolldown logs
+  const optionsLogger = logger ?? console
+
   for (const key of ['dtsInput', 'emitDtsOnly'] as const) {
     const value = deprecated[key]
     if (value === undefined) continue
-    logger.warn(`The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`)
+    optionsLogger.warn(
+      `The \`${key}\` option is deprecated. Use \`dtsOnly\` instead.`,
+    )
     if (value) dtsOnly = true
   }
 
@@ -424,7 +436,7 @@ export function resolveOptions({
         `The deprecated \`${key}\` option conflicts with \`tsc.${key}\`. Remove the top-level \`${key}\` option.`,
       )
     }
-    logger.warn(
+    optionsLogger.warn(
       `The top-level \`${key}\` option is deprecated. Use \`tsc.${key}\` instead.`,
     )
 
@@ -434,14 +446,16 @@ export function resolveOptions({
     }
   }
 
+  // Shared by every read of the tsconfig and its extends chain
+  const tsconfigCache: TsconfigCache = new Map()
   let resolvedTsconfig: TsconfigJsonResolved | undefined
   if (tsconfig === true || tsconfig == null) {
-    const { config, path } = getTsconfig(cwd) || {}
+    const { config, path } = getTsconfig(cwd, { cache: tsconfigCache }) || {}
     tsconfig = path
     resolvedTsconfig = config
   } else if (typeof tsconfig === 'string') {
     tsconfig = path.resolve(cwd || process.cwd(), tsconfig)
-    resolvedTsconfig = readTsconfig(tsconfig).config
+    resolvedTsconfig = readTsconfig(tsconfig, { cache: tsconfigCache }).config
   } else {
     tsconfig = undefined
   }
@@ -504,14 +518,7 @@ export function resolveOptions({
   const languageContext = new LanguageContext(customLanguages)
   const isUsingVolar = !!vueOptions || languageContext.isUsingVolar()
 
-  oxc ||= {}
-  tsgo ||= {}
   const defaultTsgoModuleUrl = getDefaultTsgoModuleUrl()
-  tsgo.moduleUrl ??= defaultTsgoModuleUrl
-  tsgo.vfs ??= false
-  tsrs ||= {}
-  tsrs.moduleUrl ??= getDefaultTsgoModuleUrl('tsrs')
-  tsrs.vfs ??= false
 
   if (isUsingVolar) {
     if (generator && generator !== 'tsc') {
@@ -532,7 +539,23 @@ export function resolveOptions({
           ? 'tsgo'
           : 'tsc'
     }
+
+    for (const [name, options] of Object.entries({ oxc, tsgo, tsrs })) {
+      if (name === generator || !options || !Object.keys(options).length)
+        continue
+      optionsLogger.warn(
+        `The \`${name}\` options are ignored because the inferred generator is \`${generator}\`. Set \`generator: '${name}'\` to apply them, or \`generator: '${generator}'\` to silence this warning.`,
+      )
+    }
   }
+
+  oxc ||= {}
+  tsgo ||= {}
+  tsgo.moduleUrl ??= defaultTsgoModuleUrl
+  tsgo.vfs ??= false
+  tsrs ||= {}
+  tsrs.moduleUrl ??= getDefaultTsgoModuleUrl('tsrs')
+  tsrs.vfs ??= false
 
   if (typecheck && generator === 'oxc') {
     throw new Error(
@@ -581,23 +604,21 @@ export function resolveOptions({
       )
     }
     if (legacyTsgo) {
-      logger.warn(
+      optionsLogger.warn(
         'The `tsgo` generator on TypeScript 7.0 is deprecated and will be removed in the next minor. Upgrade to TypeScript 7.1 or later.',
       )
-    } else if (!warnedNative.has(compiler)) {
-      warnedNative.add(compiler)
-      logger.warn(
-        compiler === 'tsrs'
-          ? 'tsrs support is highly experimental and may change or break without notice. Some options will be unavailable.'
-          : 'TypeScript Go is experimental. Some options will be unavailable.',
+    } else if (compiler === 'tsrs' && !warnedTsrs) {
+      warnedTsrs = true
+      optionsLogger.warn(
+        'tsrs support is experimental. Some options will be unavailable.',
       )
     }
     if (legacyTsgo) {
-      tsgo.path ??= resolveTsgoPath(logger)
+      tsgo.path ??= resolveTsgoPath(optionsLogger)
     } else {
-      loadTsgoApi(native.moduleUrl, logger, compiler)
+      loadTsgoApi(native.moduleUrl, optionsLogger, compiler)
 
-      const contentMappers: { extensions: string[] }[] | undefined = (
+      const contentMappers: ContentMapperConfig[] | undefined = (
         resolvedTsconfig as any
       )?.contentMappers
       if (contentMappers?.length) {
@@ -611,9 +632,11 @@ export function resolveOptions({
             `Content mappers cannot be combined with \`${compiler}.vfs\`.`,
           )
         }
-        languageContext.contentMapperExtensions = [
-          ...new Set(contentMappers.flatMap((mapper) => mapper.extensions)),
-        ]
+        languageContext.contentMapperExtensions = getContentMapperExtensions(
+          tsconfig,
+          contentMappers,
+          tsconfigCache,
+        )
         languageContext.patterns.push(
           ...languageContext.contentMapperExtensions.map(
             (extension) => new RegExp(`${escapeRegExp(extension)}$`),
@@ -622,7 +645,7 @@ export function resolveOptions({
       }
 
       if (sourcemap && !resolvedTsconfig?.compilerOptions?.declarationMap) {
-        logger.warn(
+        optionsLogger.warn(
           `The \`${compiler}\` generator requires \`compilerOptions.declarationMap: true\` in your tsconfig file for source mappings. The plugin's \`sourcemap\` option does not override the tsconfig.`,
         )
       }
