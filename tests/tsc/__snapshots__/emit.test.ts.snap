@@ -270,6 +270,16 @@ export declare const productSchema: z.ZodObject<{
 export declare const product: __Infer<typeof productSchema>;"
 `;
 
+exports[`tsc > source files of a workspace package 1`] = `
+"// index.d.ts
+interface Options {
+  name: string;
+}
+type Plugin = (options: Options) => void;
+export declare const plugin: Plugin;
+export {};"
+`;
+
 exports[`tsc > typescript compiler 1`] = `
 "// entry1.d.ts
 export declare const str = "foo";
