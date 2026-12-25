@@ -11,7 +11,7 @@ import {
   RE_NODE_MODULES,
   RE_TS,
 } from './filename.ts'
-import { isFilePath } from './utils/path.ts'
+import { isFilePath, normalizePath } from './utils/path.ts'
 import type { OptionsResolved } from './options.ts'
 import type { Plugin, ResolvedId } from 'rolldown'
 
@@ -164,7 +164,9 @@ export function createDtsResolvePlugin({
     debug('Using %s for dts import: %O -> %O', resolver, id, dtsPath)
 
     if (dtsPath) {
-      dtsPath = path.normalize(dtsPath)
+      // Rolldown module ids use `/`, even on Windows, so a `\` id would be a
+      // second module for the same file.
+      dtsPath = normalizePath(path.normalize(dtsPath))
     }
 
     if (!dtsPath || !isSourceFile(dtsPath)) {
