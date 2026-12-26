@@ -70,6 +70,18 @@ test('type-only export of external names', async () => {
   expect(snapshot).toContain('export type { Direct, ViaStar }')
 })
 
+test('type-only export all of an external module through a local module', async () => {
+  const { snapshot } = await buildDts(
+    [fixture('fake-js/declarations/type-only-export-all-external/index.ts')],
+    { dtsOnly: true },
+    { external: ['type-only-pkg', 'value-pkg'] },
+  )
+  expect(snapshot).toContain('export type * from "type-only-pkg";')
+  // also exported as a value through another local module
+  expect(snapshot).toContain('export * from "value-pkg";')
+  expect(snapshot).not.toContain('export type * from "value-pkg";')
+})
+
 test('cjs exports', async () => {
   {
     const { snapshot } = await rolldownBuild(
