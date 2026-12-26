@@ -1,8 +1,10 @@
-name: Release Commit
-
+name: Publish Any Commit
 on:
-  - push
-  - pull_request
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
 
 jobs:
   release:
