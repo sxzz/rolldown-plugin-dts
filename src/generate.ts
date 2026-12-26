@@ -62,6 +62,7 @@ export function createGeneratePlugin(
     : undefined
   const dtsMap: DtsMap = new Map<string, TsModule>()
   const inputPaths = new Set<string>()
+  const namedInputIds = new Set<string>()
 
   /**
    * A map of input id to output file name
@@ -130,6 +131,7 @@ export function createGeneratePlugin(
       dtsOnlyEntries.clear()
       inputIds.clear()
       inputPaths.clear()
+      namedInputIds.clear()
       const inputCwd = options.cwd ?? process.cwd()
       for (const input of Object.values(options.input)) {
         if (path.isAbsolute(input) || RE_RELATIVE_INPUT.test(input)) {
@@ -152,6 +154,7 @@ export function createGeneratePlugin(
         const resolvedId = resolved?.id || id
         debug('resolved input %s -> %s', id, resolvedId)
         if (name) inputAliasMap.set(resolvedId, name)
+        if (name) namedInputIds.add(resolvedId)
         if (dtsOnly && isSourceFile(resolvedId)) inputIds.add(resolvedId)
       }
     },
@@ -232,7 +235,10 @@ export function createGeneratePlugin(
           // `entry` only filters Rolldown entries; it never adds files.
           const isEntry =
             isDtsOnlyEntry ||
-            ((mod?.isEntry || inputPaths.has(path.normalize(id))) &&
+            ((mod?.isEntry ||
+              (!dtsOnly &&
+                (namedInputIds.has(id) ||
+                  inputPaths.has(path.normalize(id))))) &&
               (!entryMatcher || entryMatcher(path.relative(cwd, id))))
           dtsMap.set(dtsId, { code, id, isEntry, jsFile })
           declarationGenerator.addFile?.(code, id)

@@ -7,35 +7,41 @@ import { dts } from '../src/index.ts'
 import { fixture } from './utils.ts'
 import type { Plugin } from 'rolldown'
 
-test('keeps declaration exports when an import reaches an entry first', async () => {
-  const cwd = fixture('late-entry')
-  const { promise, resolve } = Promise.withResolvers<void>()
-  const delayEntry: Plugin = {
-    name: 'delay-entry',
-    async resolveId(source, importer, { isEntry }) {
-      if (source === './extra.ts' && !importer && isEntry) await promise
-    },
-    transform: {
-      order: 'post',
-      handler(_code, id) {
-        if (path.basename(id) === 'extra.ts') resolve()
+test.each([
+  { input: ['./index.ts', './extra.ts'], entry: './extra.ts' },
+  { input: { index: './index.ts', extra: 'extra.ts' }, entry: 'extra.ts' },
+])(
+  'keeps declaration exports when an import reaches $entry first',
+  async ({ input, entry }) => {
+    const cwd = fixture('late-entry')
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const delayEntry: Plugin = {
+      name: 'delay-entry',
+      async resolveId(source, importer, { isEntry }) {
+        if (source === entry && !importer && isEntry) await promise
       },
-    },
-  }
+      transform: {
+        order: 'post',
+        handler(_code, id) {
+          if (path.basename(id) === 'extra.ts') resolve()
+        },
+      },
+    }
 
-  const { chunks } = await rolldownBuild(
-    ['./index.ts', './extra.ts'],
-    [delayEntry, dts({ cwd, generator: 'oxc', tsconfig: false })],
-    { cwd, treeshake: true },
-    { preserveModules: true },
-  )
+    const { chunks } = await rolldownBuild(
+      input,
+      [delayEntry, dts({ cwd, generator: 'oxc', tsconfig: false })],
+      { cwd, treeshake: true },
+      { preserveModules: true },
+    )
 
-  expect(chunks.find((chunk) => chunk.fileName === 'extra.d.ts')).toMatchObject(
-    {
+    expect(
+      chunks.find((chunk) => chunk.fileName === 'extra.d.ts'),
+    ).toMatchObject({
       exports: ['kept', 'missing'],
-    },
-  )
-})
+    })
+  },
+)
 
 test('does not emit declarations for a local file shadowing a bare entry', async () => {
   const cwd = await mkdtemp(path.join(os.tmpdir(), 'dts-bare-entry-'))
@@ -68,4 +74,44 @@ test('does not emit declarations for a local file shadowing a bare entry', async
   } finally {
     await rm(cwd, { recursive: true, force: true })
   }
+})
+
+test.each([
+  ['./extra.ts', 'replacement.d.ts'],
+  ['extra.ts', 'extra.d.ts'],
+])('dtsOnly redirects %s', async (entry, output) => {
+  const cwd = fixture('late-entry')
+  const input = entry.startsWith('./')
+    ? ['./index.ts', entry]
+    : { index: './index.ts', extra: entry }
+  const redirect: Plugin = {
+    name: 'redirect-entry',
+    resolveId(id, _, { isEntry }) {
+      if (isEntry && id === entry) return fixture('late-entry/replacement.ts')
+    },
+  }
+
+  const { chunks } = await rolldownBuild(
+    input,
+    [redirect, dts({ cwd, generator: 'oxc', tsconfig: false, dtsOnly: true })],
+    { cwd },
+  )
+
+  expect(chunks.map(({ fileName }) => fileName).toSorted()).toEqual(
+    [output, 'index.d.ts'].toSorted(),
+  )
+})
+
+test('drops a removed named declaration entry', async () => {
+  const cwd = fixture('late-entry')
+  const plugins = [dts({ cwd, generator: 'oxc', tsconfig: false })]
+  await rolldownBuild({ extra: 'extra.ts' }, plugins, { cwd })
+  const { chunks } = await rolldownBuild({ index: './index.ts' }, plugins, {
+    cwd,
+  })
+
+  expect(chunks.map(({ fileName }) => fileName).toSorted()).toEqual([
+    'index.d.ts',
+    'index.js',
+  ])
 })
