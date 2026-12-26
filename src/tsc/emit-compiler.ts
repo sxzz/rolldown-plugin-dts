@@ -42,6 +42,11 @@ function createOrGetTsModule(options: TscOptions): TscModule {
   const { id, entries, context = globalContext, typecheck } = options
   const program = context.programs.find((program) => {
     if (typecheck && program.getCompilerOptions().noCheck) return false
+    // TypeScript emits nothing for a source file that the program only reaches
+    // through `node_modules`, e.g. of a workspace package. A new program is
+    // created for it, with the file as a root.
+    const file = program.getSourceFile(id)
+    if (file && program.isSourceFileFromExternalLibrary(file)) return false
     const roots = program.getRootFileNames()
     if (entries) {
       return entries.every((entry) => roots.includes(entry))

@@ -1,6 +1,7 @@
+import { mkdir, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { buildDts, fixture, takeWarnings } from '../utils.ts'
+import { buildDts, fixture, takeWarnings, writeFixtures } from '../utils.ts'
 
 describe('tsc', () => {
   test('typescript compiler', async () => {
@@ -82,6 +83,34 @@ describe('tsc', () => {
         compilerOptions: { isolatedDeclarations: false },
       },
     )
+    expect(snapshot).toMatchSnapshot()
+  })
+
+  // https://github.com/sxzz/rolldown-plugin-dts/issues/425
+  test('source files of a workspace package', async () => {
+    const root = await writeFixtures({
+      'core/package.json': JSON.stringify({
+        name: '@fixture/core',
+        type: 'module',
+        exports: './index.ts',
+      }),
+      'core/index.ts': `import type { Options } from './options.ts'
+export type Plugin = (options: Options) => void`,
+      'core/options.ts': 'export interface Options { name: string }',
+      'app/tsconfig.json': JSON.stringify({ include: ['*.ts'] }),
+      'app/index.ts': `import type { Plugin } from '@fixture/core'
+export const plugin: Plugin = () => {}`,
+    })
+    const app = path.join(root, 'app')
+    const scope = path.join(app, 'node_modules/@fixture')
+    await mkdir(scope, { recursive: true })
+    await symlink(path.join(root, 'core'), path.join(scope, 'core'), 'junction')
+
+    const { snapshot } = await buildDts(path.join(app, 'index.ts'), {
+      cwd: app,
+      generator: 'tsc',
+      dtsOnly: true,
+    })
     expect(snapshot).toMatchSnapshot()
   })
 })
